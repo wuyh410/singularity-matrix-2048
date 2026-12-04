@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>奇点矩阵 2048 (v2.1 H5)</title>
+  <link rel="icon" type="image/png" href="assets/icons/app_icon.png">
+  <link rel="stylesheet" href="css/style.css">
+  <script defer src="js/data.js"></script>
+  <script defer src="js/sim.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/vfx.js"></script>
+  <script defer src="js/game.js"></script>
+</head>
+<body>
+  <div class="backdrop-layer"></div>
+  <div id="danger-vignette" class="danger-vignette"></div>
+  <canvas id="vfx-canvas"></canvas>
+  <div id="supernova-flash"></div>
+
+  <div id="app-shell">
+    <!-- 1. Character Select -->
+    <section id="screen-select" class="screen active">
+      <div class="header-row">
+        <div class="brand-wrap">
+          <img class="brand-logo" src="assets/icons/app_icon.png" alt="Logo">
+          <div>
+            <div class="brand-title">奇点矩阵 2048</div>
+            <div class="brand-sub">SINGULARITY MATRIX · v2.1 H5 轻量版</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-sm js-bgm-btn">🎵音</button>
+          <button class="btn btn-sm js-sfx-btn">🔊效</button>
+        </div>
+      </div>
+      <div class="panel rule-card">
+        <strong style="color:#00E5FF;">【v2.1 核心法则】同数皆可合，撞击方决定属性与染色：</strong><br>
+        • <span style="color:#FF4D4F;">熔岩红撞入</span> → 发动攻击并染红 &nbsp;|&nbsp; <span style="color:#00E5FF;">赛博青撞入</span> → 叠加护盾并染青<br>
+        • 同色碰撞触发 <strong style="color:#FACC15;">纯色专精 +20%</strong> &nbsp;|&nbsp; 按住棋盘拖动可 1ms 实时预演碰撞箭头
+      </div>
+      <div id="char-list" class="char-list"></div>
+    </section>
+
+    <!-- 2. Combat Screen -->
+    <section id="screen-combat" class="screen">
+      <div class="panel top-bar">
+        <div class="top-row">
+          <span id="c-node-lbl" class="node-title">1-1 冰霜哨兵</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="gold-pill"><img src="assets/icons/hud/hud_gold.svg" alt="G"><span id="c-gold">45 G</span></span>
+            <button class="btn btn-sm js-bgm-btn">🎵音</button>
+            <button class="btn btn-sm js-sfx-btn">🔊效</button>
+            <button id="btn-restart" class="btn btn-sm">↺重开</button>
+          </div>
+        </div>
+        <div class="meta-row">
+          <span id="c-meta-lbl">步:0 | 矩阵:4×4 | 超新星:256</span>
+          <div id="c-relic-tray" class="relic-tray"></div>
+        </div>
+      </div>
+
+      <div class="panel enemy-stage">
+        <div id="e-portrait-box" class="enemy-portrait-box">
+          <img id="e-portrait" src="assets/art/enemy_frost_sentry.jpg" alt="Enemy">
+        </div>
+        <div class="enemy-meta">
+          <div class="enemy-head">
+            <span id="e-name" class="enemy-name">冰霜哨兵</span>
+            <span id="e-tier" class="enemy-tier">普通</span>
+          </div>
+          <div class="hp-wrap">
+            <div id="e-hp-trail" class="hp-trail" style="width:100%"></div>
+            <div id="e-hp-fill" class="hp-fill" style="width:100%"></div>
+            <div id="e-phase-lock" class="hp-lock" style="display:none"></div>
+            <div id="e-hp-text" class="hp-text">HP 85 / 85</div>
+          </div>
+          <div class="intent-row">
+            <div id="e-intent-pill" class="intent-pill">意图：寒冰冻结 + 攻 11</div>
+            <div id="e-cd-box" class="cd-box"><span>倒计时</span><span id="e-cd-val">3</span></div>
+          </div>
+          <div id="e-status" class="enemy-status"></div>
+        </div>
+      </div>
+
+      <div id="preview-capsule" class="preview-capsule">拖拽棋盘预演红蓝撞击（或方向键 / WASD 滑动）</div>
+
+      <div class="board-wrap">
+        <div id="board-shell" class="board-shell">
+          <div id="grid-bg" class="grid-bg"></div>
+          <div id="tile-layer" class="tile-layer"></div>
+          <canvas id="preview-canvas"></canvas>
+        </div>
+      </div>
+
+      <div class="panel player-bar">
+        <img id="p-avatar" class="player-avatar" src="assets/art/char_barton.jpg" alt="Player">
+        <div class="player-meta">
+          <div class="player-top">
+            <div class="hp-wrap" style="width:138px;">
+              <div id="p-hp-trail" class="hp-trail" style="width:100%"></div>
+              <div id="p-hp-fill" class="hp-fill player" style="width:100%"></div>
+              <div id="p-hp-text" class="hp-text">95 / 95</div>
+            </div>
+            <span class="shield-pill"><img src="assets/icons/hud/hud_shield.svg" alt="S"><span id="p-shield">0</span></span>
+            <span id="p-predict" class="predict-lbl">来袭 11 (3步)</span>
+          </div>
+          <div class="passive-row">
+            <span id="p-passive">重锤惯性</span>
+            <div id="solen-btns" style="display:none;gap:4px;">
+              <button id="btn-solen-dbl" class="btn btn-sm">翻倍</button>
+              <button id="btn-solen-inv" class="btn btn-sm">反物质</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="target-banner" class="target-banner">
+        <span id="target-msg">点击目标格</span>
+        <button id="btn-cancel-target" class="btn btn-sm">取消</button>
+      </div>
+      <div id="dock-row" class="dock-row"></div>
+    </section>
+
+    <!-- 3. Event Screen -->
+    <section id="screen-event" class="screen">
+      <div class="panel" style="padding:14px;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;">
+        <div style="text-align:center;font-size:20px;font-weight:900;color:#A855F7;">◈ 矩阵奇遇 · 静止的奇点钟</div>
+        <img class="event-art" src="assets/art/art_event_clock.jpg" alt="Singularity Clock">
+        <div id="ev-status" style="text-align:center;font-size:12.5px;font-weight:800;color:#FACC15;"></div>
+        <div style="font-size:12px;color:#CBD5E1;line-height:1.45;">你在畸变中枢的裂隙中发现了一座悬浮的鎏金钟摆，其表盘刻着 128 与 512 两个量子刻度。</div>
+        <div id="ev-choices" class="scroll-body"></div>
+      </div>
+    </section>
+
+    <!-- 4. Shop Screen -->
+    <section id="screen-shop" class="screen">
+      <div style="text-align:center;font-size:19px;font-weight:900;color:#FACC15;">❖ 矩阵黑市 · 维度扩容与构筑调谐</div>
+      <div id="shop-head" style="text-align:center;font-size:12px;color:#00E5FF;font-weight:700;"></div>
+      <div id="shop-body" class="scroll-body"></div>
+      <button id="btn-shop-done" class="btn btn-primary" style="height:44px;">整备完毕 → 挑战终极 Boss：奇点主宰</button>
+    </section>
+  </div>
+
+  <!-- Reward & Ending Modals -->
+  <div id="reward-modal" class="modal-overlay">
+    <div class="panel modal-card">
+      <div style="text-align:center;font-size:20px;font-weight:900;color:#FACC15;">✦ 战斗胜利 · 战后构筑三选一</div>
+      <div id="rw-summary" style="text-align:center;font-size:13px;"></div>
+      <div id="rw-carry" style="text-align:center;font-size:12px;color:#00E5FF;"></div>
+      <div id="rw-choices" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <button id="btn-rw-skip" class="btn">跳过遗物（改为回复 18 HP 并继续）</button>
+    </div>
+  </div>
+
+  <div id="end-modal" class="modal-overlay">
+    <div class="panel modal-card" style="text-align:center;">
+      <div id="end-title" style="font-size:24px;font-weight:900;"></div>
+      <div id="end-desc" style="font-size:13.5px;color:#CBD5E1;line-height:1.5;"></div>
+      <button id="btn-end-restart" class="btn btn-primary" style="height:44px;">返回角色选择，开启新一局</button>
+    </div>
+  </div>
+</body>
+</html>

@@ -2,8 +2,9 @@
 
 > **2048 × Roguelike 回合制策略战斗游戏 — Godot 4.7.2 可玩原型（v2.1 垂直切片）**
 
-## 立即试玩（Windows 免安装版）
-前往右侧 **[Releases](../../releases)** 下载最新的 `SingularityMatrix2048.exe`，双击即可运行（单文件内嵌全部立绘、图标、Shader、音效与配置表，无需安装 Godot）。
+## 在线试玩 & 下载
+- **🌐 H5 轻量网页版（推荐，仅 0.75 MB，打开即玩）**：https://wuyh410.github.io/singularity-matrix-2048/
+- **💻 Windows 桌面版**：前往右侧 **[Releases](../../releases)** 下载最新的 `SingularityMatrix2048.exe`（单文件免安装）。
 
 ---
 
