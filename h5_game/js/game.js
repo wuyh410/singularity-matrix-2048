@@ -30,6 +30,9 @@
 
   function hasRelic(id) { return Run.relics.includes(id); }
   function isCellActive(r, c) { return r >= 0 && r < Run.activeRows && c >= 0 && c < Run.activeCols; }
+  function isModalOpen() {
+    return $('reward-modal').classList.contains('active') || $('end-modal').classList.contains('active');
+  }
 
   function showScreen(name) {
     ['select', 'combat', 'event', 'shop'].forEach(s => {
@@ -280,7 +283,7 @@
   }
 
   function previewSlide(dir) {
-    if (Combat.targetMode || Combat.busy) return { valid: false, blocked: false };
+    if (Combat.targetMode || Combat.busy || isModalOpen()) return { valid: false, blocked: false };
     if (Combat.enemy.lockedDir === dir) return { valid: false, blocked: true };
     const sim = Sim.simulateSlide(Combat.grid, dir, {
       activeRows: Run.activeRows, activeCols: Run.activeCols,
@@ -303,7 +306,7 @@
   }
 
   function executeTurn(dir) {
-    if (Combat.targetMode || Combat.busy) return;
+    if (Combat.targetMode || Combat.busy || isModalOpen()) return;
     if (Combat.enemy.lockedDir === dir) {
       Vfx.floatText('方向被封锁!', '#FF4D4F', { x: window.innerWidth * 0.5, y: 400 });
       Audio.playHit();
@@ -584,6 +587,7 @@
 
   function checkVictory() {
     if (Combat.enemy.hp > 0) return false;
+    Combat.busy = true;
     $('danger-vignette').classList.remove('active');
     const pos = [];
     for (let r = 0; r < Run.activeRows; r++) for (let c = 0; c < Run.activeCols; c++) {
@@ -603,6 +607,7 @@
   }
 
   function triggerDefeat() {
+    Combat.busy = true;
     $('danger-vignette').classList.remove('active');
     Audio.playDefeat();
     showEnding(false);
@@ -880,7 +885,7 @@
 
     shell.addEventListener('pointerdown', (ev) => {
       Audio.unlock();
-      if (Combat.targetMode) return;
+      if (Combat.targetMode || Combat.busy || isModalOpen()) return;
       dragging = true; sx = ev.clientX; sy = ev.clientY; prevDir = '';
       shell.setPointerCapture(ev.pointerId);
     });
@@ -903,7 +908,7 @@
 
     window.addEventListener('keydown', (ev) => {
       Audio.unlock();
-      if (!$('screen-combat').classList.contains('active') || Combat.targetMode) return;
+      if (!$('screen-combat').classList.contains('active') || Combat.targetMode || Combat.busy || isModalOpen()) return;
       const map = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down' };
       if (map[ev.key]) { ev.preventDefault(); executeTurn(map[ev.key]); }
     });
