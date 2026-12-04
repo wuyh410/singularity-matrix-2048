@@ -1,0 +1,162 @@
+{
+  "common_relics": [
+    {
+      "id": "twin_dice",
+      "name": "双生骰子",
+      "rarity": "common",
+      "price": 110,
+      "archetype": "combo",
+      "implemented": true,
+      "desc": "每步至少刷 2 块（1红+1青）；单步 2 连合及以上额外获 6 点护盾。"
+    },
+    {
+      "id": "combo_metronome",
+      "name": "连击节拍器",
+      "rarity": "rare",
+      "price": 150,
+      "archetype": "combo",
+      "implemented": true,
+      "desc": "单步每多 1 次合并总产出乘以 1.4 倍（替代默认 +0.2 线性连携）。"
+    },
+    {
+      "id": "bipolar_resonance",
+      "name": "双极共振",
+      "rarity": "rare",
+      "price": 165,
+      "archetype": "combo",
+      "implemented": true,
+      "desc": "单步同时打出红攻与青盾，或本步主导属性与上步相反时，本次总产出 ×2.0。"
+    },
+    {
+      "id": "overload_scavenger",
+      "name": "过载清道夫",
+      "rarity": "common",
+      "price": 115,
+      "archetype": "combo",
+      "implemented": true,
+      "desc": "有效空格占比 ≤20%（4×4 为 ≤3 格、5×5 为 ≤5 格）时，合并追加 15 伤飞弹并销毁 1 个 2。"
+    },
+    {
+      "id": "alchemy_crucible",
+      "name": "炼金坩埚",
+      "rarity": "rare",
+      "price": 155,
+      "archetype": "sacrifice",
+      "implemented": true,
+      "desc": "【主动】点击场上 ≥64 方块立刻引爆：造成 3 倍伤害并震碎十字相邻障碍物。"
+    },
+    {
+      "id": "detachment_blade",
+      "name": "断舍离之刃",
+      "rarity": "common",
+      "price": 120,
+      "archetype": "sacrifice",
+      "implemented": true,
+      "desc": "本战每通过任意方式销毁/湮灭 1 个方块，后续每次合并基础产出永久 +4。"
+    },
+    {
+      "id": "phoenix_ash",
+      "name": "凤凰灰烬",
+      "rarity": "rare",
+      "price": 145,
+      "archetype": "sacrifice",
+      "implemented": true,
+      "desc": "数字方块被销毁时，原位生成 1/4 数值（最低 2）且带 2× 暴击印记的灼热方块。"
+    },
+    {
+      "id": "absolute_zero_core",
+      "name": "绝对零度核",
+      "rarity": "common",
+      "price": 120,
+      "archetype": "control",
+      "implemented": true,
+      "desc": "场上每有 1 个冰冻/碎石/炸弹障碍，合并伤害 +25%、护盾获取 +50%。"
+    },
+    {
+      "id": "spatial_warper",
+      "name": "空间折跃仪",
+      "rarity": "rare",
+      "price": 160,
+      "archetype": "control",
+      "implemented": true,
+      "desc": "边缘方块允许穿墙与对侧同值方块合并，触发 2.0× 折跃暴击。"
+    },
+    {
+      "id": "equivalent_scale",
+      "name": "等价天平",
+      "rarity": "common",
+      "price": 125,
+      "archetype": "control",
+      "implemented": true,
+      "desc": "敌袭后未被击破的剩余护盾直接转化为等额真实伤害反击敌人。"
+    },
+    {
+      "id": "counter_takeover",
+      "name": "反客为主",
+      "rarity": "common",
+      "price": 125,
+      "archetype": "impact",
+      "implemented": true,
+      "desc": "触发异色覆盖合并（红撞青 / 青撞红）时获得 +35% 突袭暴击（×1.35）。"
+    },
+    {
+      "id": "pure_domain",
+      "name": "纯色领域",
+      "rarity": "rare",
+      "price": 145,
+      "archetype": "deck",
+      "implemented": true,
+      "desc": "棋盘上同色方块占比 ≥65% 时，该属性的所有合并产出额外 +30%。"
+    },
+    {
+      "id": "prism_assimilate",
+      "name": "染血/淬冰棱镜",
+      "rarity": "common",
+      "price": 115,
+      "archetype": "control",
+      "implemented": true,
+      "desc": "每次触发纯色合并后，随机将相邻 1 个异色低阶方块同化为相同颜色。"
+    },
+    {
+      "id": "quantum_entanglement",
+      "name": "量子纠缠",
+      "rarity": "rare",
+      "price": 175,
+      "archetype": "combo",
+      "implemented": true,
+      "desc": "单步触发 3 次及以上合并时获得 1 次免费追加步（敌人倒计时不减，每 3 步限 1 次）。"
+    }
+  ],
+  "class_relics": {
+    "barton": [
+      {
+        "id": "masterwork_anvil",
+        "name": "百炼铁砧",
+        "rarity": "rare",
+        "price": 150,
+        "implemented": true,
+        "desc": "每战开局生成 1 个 4 级铁砧块；震荡波每击中障碍或边缘获得 10 点护盾。"
+      }
+    ],
+    "vera": [
+      {
+        "id": "chrono_rebound",
+        "name": "时空折返仪",
+        "rarity": "rare",
+        "price": 150,
+        "implemented": true,
+        "desc": "每次延后敌人倒计时 1 步，立刻造成 14 点真伤并获得 10 点护盾。"
+      }
+    ],
+    "solen": [
+      {
+        "id": "blood_distiller",
+        "name": "鲜血蒸馏器",
+        "rarity": "rare",
+        "price": 150,
+        "implemented": true,
+        "desc": "等价烧瓶触发过量治疗时，每溢出 1 点立刻转化为 3 点护盾与 3 点真伤。"
+      }
+    ]
+  }
+}

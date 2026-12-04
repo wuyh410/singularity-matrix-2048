@@ -1,0 +1,1660 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>奇点矩阵 2048 v2.0 | Singularity Matrix</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=JetBrains+Mono:wght@600;800&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-deep: #090d16;
+    --bg-panel: rgba(15, 23, 42, 0.88);
+    --border-subtle: rgba(148, 163, 184, 0.16);
+    --atk-red: #FF4D4F;
+    --shd-cyan: #00E5FF;
+    --nova-gold: #FACC15;
+    --void-purple: #A855F7;
+    --ice-blue: #7AA2F7;
+    --toxic-green: #4ADE80;
+    --board-size: min(calc(100vw - 60px), calc(100dvh - 356px), 356px);
+  }
+  @media (min-width: 960px) {
+    :root { --board-size: min(calc(100dvh - 306px), 392px); }
+  }
+  @media (max-height: 700px) {
+    :root { --board-size: min(calc(100vw - 52px), calc(100dvh - 310px), 306px); }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden;
+    background-color: var(--bg-deep); color: #e2e8f0;
+    font-family: 'Noto Sans SC', 'Inter', system-ui, sans-serif;
+  }
+  .font-mono-num { font-family: 'JetBrains Mono', monospace; }
+  .matrix-bg {
+    background:
+      radial-gradient(circle at 16% 14%, rgba(0, 229, 255, 0.08), transparent 42%),
+      radial-gradient(circle at 84% 18%, rgba(255, 77, 79, 0.08), transparent 42%),
+      radial-gradient(circle at 50% 88%, rgba(168, 85, 247, 0.09), transparent 46%),
+      linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+      #090d16;
+    background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px, 28px 28px, 100% 100%;
+  }
+  .glass-panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-subtle);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.48);
+  }
+  .board-frame {
+    position: relative;
+    display: grid;
+    grid-template-columns: 22px var(--board-size) 22px;
+    grid-template-rows: 22px var(--board-size) 22px;
+    align-items: center; justify-items: center; gap: 4px;
+  }
+  .rail-bar {
+    border-radius: 999px; display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 800; letter-spacing: 0.06em;
+    transition: all 0.16s ease; pointer-events: none; position: relative;
+  }
+  .rail-v {
+    width: 78%; height: 18px; color: rgba(0, 229, 255, 0.65);
+    background: rgba(0, 229, 255, 0.06); border: 1px solid rgba(0, 229, 255, 0.2);
+  }
+  .rail-h {
+    width: 18px; height: 78%; color: rgba(255, 77, 79, 0.65);
+    background: rgba(255, 77, 79, 0.06); border: 1px solid rgba(255, 77, 79, 0.2);
+    writing-mode: vertical-rl; text-orientation: upright;
+  }
+  .rail-v.preview-active {
+    color: #090d16; background: #00E5FF; border-color: #ffffff;
+    box-shadow: 0 0 18px #00E5FF, 0 0 32px rgba(0, 229, 255, 0.65); transform: scale(1.08);
+  }
+  .rail-h.preview-active {
+    color: #ffffff; background: #FF4D4F; border-color: #fecaca;
+    box-shadow: 0 0 18px #FF4D4F, 0 0 32px rgba(255, 77, 79, 0.65); transform: scale(1.08);
+  }
+  .rail-bar.locked-dir {
+    color: #fca5a5 !important; background: rgba(127, 29, 29, 0.85) !important;
+    border-color: #ef4444 !important; box-shadow: 0 0 12px rgba(239, 68, 68, 0.6) !important;
+  }
+  .rail-bar.tut-highlight {
+    animation: tutPulse 0.9s infinite ease-in-out;
+  }
+  .board-shell {
+    position: relative; width: var(--board-size); height: var(--board-size);
+    padding: 8px; border-radius: 16px;
+    background: linear-gradient(145deg, #111827, #0b101d);
+    border: 1.5px solid rgba(148, 163, 184, 0.24);
+    box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.75), 0 0 24px rgba(0, 0, 0, 0.65);
+    touch-action: none; transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+  .board-shell.preview-atk { border-color: var(--atk-red); box-shadow: inset 0 0 28px rgba(255,77,79,0.3), 0 0 26px rgba(255,77,79,0.45); }
+  .board-shell.preview-shd { border-color: var(--shd-cyan); box-shadow: inset 0 0 28px rgba(0,229,255,0.3), 0 0 26px rgba(0,229,255,0.45); }
+  .board-shell.preview-locked { border-color: #ef4444; box-shadow: inset 0 0 26px rgba(239,68,68,0.4); }
+  .board-shell.targeting-mode { border-color: var(--nova-gold); box-shadow: 0 0 28px rgba(250,204,21,0.55), inset 0 0 22px rgba(250,204,21,0.22); }
+  .board-shell.rotate-pulse { animation: boardRotate90 420ms cubic-bezier(0.22, 1, 0.36, 1); }
+  #drag-watermark {
+    position: absolute; inset: 0; z-index: 25; display: flex; align-items: center;
+    justify-content: center; pointer-events: none; opacity: 0; transition: opacity 0.12s ease;
+  }
+  .grid-bg { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap: 8px; width: 100%; height: 100%; }
+  .grid-cell {
+    background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.08);
+    border-radius: 10px; position: relative; overflow: hidden; transition: background 0.15s, border-color 0.15s;
+  }
+  .grid-cell.terrain-amp { background: radial-gradient(circle, rgba(250,204,21,0.2), rgba(120,53,15,0.28)); border: 1.5px solid rgba(250,204,21,0.55); }
+  .grid-cell.terrain-recycle { background: radial-gradient(circle, rgba(74,222,128,0.16), rgba(6,78,59,0.26)); border: 1.5px dashed rgba(74,222,128,0.55); }
+  .grid-cell.terrain-gravity { background: radial-gradient(circle, rgba(168,85,247,0.22), rgba(59,7,100,0.28)); border: 1px solid rgba(192,132,252,0.45); }
+  .terrain-label { position: absolute; bottom: 2px; right: 4px; font-size: 8px; font-weight: 800; opacity: 0.78; pointer-events: none; }
+  .cell-crosshair {
+    position: absolute; inset: 2px; border-radius: 8px; border: 2px dashed #FF4D4F;
+    background: rgba(255, 77, 79, 0.15); z-index: 18; pointer-events: none;
+    display: flex; align-items: flex-start; justify-content: center;
+    animation: crosshairPulse 0.85s infinite ease-in-out;
+  }
+  .cell-crosshair span { margin-top: 1px; padding: 0 4px; border-radius: 4px; background: rgba(127,29,29,0.92); color: #fecaca; font-size: 8px; font-weight: 900; }
+  .grid-cell.targetable { cursor: pointer; border-color: rgba(250,204,21,0.5); }
+  .grid-cell.targetable:hover { background: rgba(250,204,21,0.18); border-color: #FACC15; }
+  .grid-cell.selected-swap { border: 2px solid #FACC15 !important; box-shadow: 0 0 14px rgba(250,204,21,0.75); }
+  .tile-layer { position: absolute; inset: 8px; pointer-events: none; }
+  .tile {
+    position: absolute; border-radius: 10px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace;
+    font-weight: 800; transition: transform 95ms cubic-bezier(0.18, 0.92, 0.28, 1);
+    will-change: transform; z-index: 6;
+  }
+  .tile-inner {
+    width: 100%; height: 100%; border-radius: 10px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; position: relative; overflow: hidden;
+    border: 1.5px solid rgba(255, 255, 255, 0.15); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  }
+  .tile.is-new .tile-inner { animation: tileSpawn 160ms cubic-bezier(0.18, 0.89, 0.32, 1.28); }
+  .tile.is-merged .tile-inner { animation: tileMergeFlash 210ms cubic-bezier(0.18, 0.89, 0.32, 1.35); }
+  .tile.targetable { pointer-events: auto; cursor: pointer; }
+  .tile.targetable:hover .tile-inner { filter: brightness(1.22); box-shadow: 0 0 16px rgba(250,204,21,0.88); border-color: #FACC15; }
+  .tile.selected-swap .tile-inner { border: 2.5px solid #FACC15; box-shadow: 0 0 18px #FACC15; }
+
+  .val-2 .tile-inner   { background: linear-gradient(145deg, #1e293b, #151f30); color: #cbd5e1; border-color: rgba(148,163,184,0.28); }
+  .val-4 .tile-inner   { background: linear-gradient(145deg, #1e3a5f, #142844); color: #bae6fd; border-color: rgba(56,189,248,0.42); }
+  .val-8 .tile-inner   { background: linear-gradient(145deg, #0f4c5c, #09333f); color: #67e8f9; border-color: rgba(0,229,255,0.58); }
+  .val-16 .tile-inner  { background: linear-gradient(145deg, #1d4ed8, #1e3a8a); color: #eff6ff; border-color: rgba(96,165,250,0.72); box-shadow: 0 0 14px rgba(59,130,246,0.38); }
+  .val-32 .tile-inner  { background: linear-gradient(145deg, #7c3aed, #4c1d95); color: #f5f3ff; border-color: rgba(196,181,253,0.72); box-shadow: 0 0 16px rgba(139,92,246,0.48); }
+  .val-64 .tile-inner  { background: linear-gradient(145deg, #e11d48, #9f1239); color: #fff1f2; border-color: rgba(255,77,79,0.88); box-shadow: 0 0 18px rgba(255,77,79,0.55); }
+  .val-128 .tile-inner { background: linear-gradient(145deg, #ea580c, #9a3412); color: #fff7ed; border-color: rgba(251,146,60,0.92); box-shadow: 0 0 22px rgba(249,115,22,0.65); }
+  .val-256 .tile-inner,
+  .val-512 .tile-inner { background: linear-gradient(145deg, #f59e0b, #b45309); color: #ffffff; border-color: #fef08a; box-shadow: 0 0 30px rgba(250,204,21,0.95); }
+
+  .tile.is-aegis .tile-inner { border: 2px solid #FACC15 !important; box-shadow: 0 0 14px rgba(250,204,21,0.55), inset 0 0 10px rgba(0,229,255,0.25); }
+  .tile.is-prism .tile-inner { background: linear-gradient(135deg, #0e7490, #6d28d9, #be185d) !important; border: 2px solid #67e8f9 !important; color: #ffffff !important; box-shadow: 0 0 16px rgba(0,229,255,0.65); }
+  .tile.is-holo .tile-inner { background: linear-gradient(145deg, rgba(0,229,255,0.2), rgba(6,78,99,0.35)) !important; color: #5eead4 !important; border: 2px dashed #00E5FF !important; }
+  .tile.is-antimatter .tile-inner { background: radial-gradient(circle at 30% 30%, #7e22ce, #3b0764 75%, #170838) !important; color: #f3e8ff !important; border: 2px solid #c084fc !important; box-shadow: 0 0 18px rgba(168,85,247,0.78); }
+  .tile.is-flask .tile-inner { background: linear-gradient(145deg, #14532d, #3b0764) !important; border: 2px solid #4ADE80 !important; color: #dcfce7 !important; }
+  .tile.is-crit .tile-inner { border: 2px solid #FACC15 !important; box-shadow: 0 0 18px rgba(250,204,21,0.85); animation: critPulse 1.5s infinite ease-in-out; }
+  .tile.is-bomb .tile-inner { background: linear-gradient(145deg, #7f1d1d, #450a0a) !important; border: 2px solid #FF4D4F !important; color: #fecaca !important; animation: bombPulse 1.05s infinite ease-in-out; }
+  .tile.is-stone .tile-inner { background: linear-gradient(145deg, #475569, #1e293b) !important; border: 2px solid #94a3b8 !important; color: #e2e8f0 !important; }
+
+  .frost-overlay {
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(224,242,254,0.52), rgba(122,162,247,0.38), rgba(240,249,255,0.55));
+    border: 2px solid #ffffff; border-radius: 9px;
+    box-shadow: inset 0 0 16px rgba(255,255,255,0.85), 0 0 14px rgba(122,162,247,0.65);
+    pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: 3px 4px;
+  }
+  .tile-badge { position: absolute; font-size: 8.5px; font-weight: 900; line-height: 1; padding: 2px 4px; border-radius: 4px; z-index: 3; }
+
+  .wave-overlay { position: absolute; inset: 0; border-radius: 14px; pointer-events: none; z-index: 20; opacity: 0; }
+  .wave-atk-left  { background: linear-gradient(90deg, rgba(255,77,79,0.5), transparent 72%); animation: waveFade 250ms ease-out; }
+  .wave-atk-right { background: linear-gradient(270deg, rgba(255,77,79,0.5), transparent 72%); animation: waveFade 250ms ease-out; }
+  .wave-shd-up    { background: linear-gradient(180deg, rgba(0,229,255,0.5), transparent 72%); animation: waveFade 250ms ease-out; }
+  .wave-shd-down  { background: linear-gradient(0deg, rgba(0,229,255,0.5), transparent 72%); animation: waveFade 250ms ease-out; }
+
+  #supernova-flash {
+    position: fixed; inset: 0;
+    background: radial-gradient(circle, rgba(254,240,138,0.92), rgba(250,204,21,0.55), transparent 76%);
+    pointer-events: none; z-index: 100; opacity: 0;
+  }
+  #supernova-flash.active { animation: novaFlash 760ms ease-out forwards; }
+  .nova-ring {
+    position: fixed; width: 40px; height: 40px; margin-left: -20px; margin-top: -20px;
+    border-radius: 9999px; border: 5px solid #FACC15;
+    box-shadow: 0 0 32px #FACC15, inset 0 0 24px #fef08a;
+    pointer-events: none; z-index: 99;
+    animation: novaRingExpand 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  .float-text {
+    position: fixed; z-index: 95; pointer-events: none; font-weight: 900;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.92);
+    animation: floatUp 940ms cubic-bezier(0.16, 1, 0.3, 1) forwards; white-space: nowrap;
+  }
+
+  @keyframes tileSpawn { 0% { transform: scale(0.32); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  @keyframes tileMergeFlash {
+    0% { transform: scale(0.84); filter: brightness(2.6) contrast(0.7); }
+    42% { transform: scale(1.19); filter: brightness(1.55); }
+    100% { transform: scale(1); filter: brightness(1); }
+  }
+  @keyframes critPulse { 0%, 100% { box-shadow: 0 0 14px rgba(250,204,21,0.65); } 50% { box-shadow: 0 0 24px rgba(250,204,21,1); } }
+  @keyframes bombPulse { 0%, 100% { box-shadow: 0 0 12px rgba(255,77,79,0.55); } 50% { box-shadow: 0 0 24px rgba(255,77,79,0.98); } }
+  @keyframes crosshairPulse { 0%, 100% { transform: scale(0.96); opacity: 0.78; } 50% { transform: scale(1.02); opacity: 1; } }
+  @keyframes tutPulse { 0%, 100% { box-shadow: 0 0 10px #FACC15; border-color: #FACC15; } 50% { box-shadow: 0 0 24px #FACC15; border-color: #ffffff; } }
+  @keyframes waveFade { 0% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes novaFlash { 0% { opacity: 0.96; transform: scale(0.82); } 32% { opacity: 0.85; transform: scale(1.06); } 100% { opacity: 0; transform: scale(1.24); } }
+  @keyframes novaRingExpand { 0% { transform: scale(0.4); opacity: 1; border-width: 8px; } 100% { transform: scale(14); opacity: 0; border-width: 1px; } }
+  @keyframes boardRotate90 { 0% { transform: rotate(-90deg) scale(0.92); } 100% { transform: rotate(0deg) scale(1); } }
+  @keyframes floatUp { 0% { opacity: 0; transform: translate(-50%, 6px) scale(0.75); } 18% { opacity: 1; transform: translate(-50%, -14px) scale(1.14); } 100% { opacity: 0; transform: translate(-50%, -56px) scale(0.95); } }
+  @keyframes screenShake { 0%,100%{transform:translate(0,0)} 20%{transform:translate(-5px,3px)} 40%{transform:translate(5px,-3px)} 60%{transform:translate(-4px,-2px)} 80%{transform:translate(3px,2px)} }
+  @keyframes heavyShake { 0%,100%{transform:translate(0,0)} 15%{transform:translate(-9px,5px)} 30%{transform:translate(9px,-6px)} 45%{transform:translate(-7px,-4px)} 60%{transform:translate(7px,4px)} 75%{transform:translate(-4px,2px)} }
+  @keyframes enemyFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-4px)} }
+  @keyframes hitFlash { 0%{filter:brightness(3) saturate(0.15);transform:scale(0.9)} 100%{filter:brightness(1) saturate(1);transform:scale(1)} }
+
+  .shake-sm { animation: screenShake 240ms ease-in-out; }
+  .shake-lg { animation: heavyShake 420ms ease-in-out; }
+  .enemy-idle { animation: enemyFloat 2.8s ease-in-out infinite; }
+  .enemy-hit { animation: hitFlash 220ms ease-out; }
+  .relic-tooltip {
+    position: fixed; z-index: 130; max-width: 245px; background: rgba(9,13,22,0.97);
+    border: 1px solid rgba(148,163,184,0.38); border-radius: 10px; padding: 8px 10px;
+    font-size: 11px; line-height: 1.45; box-shadow: 0 10px 28px rgba(0,0,0,0.8);
+    pointer-events: none; display: none;
+  }
+  .modal-scroll::-webkit-scrollbar { width: 5px; }
+  .modal-scroll::-webkit-scrollbar-track { background: transparent; }
+  .modal-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.3); border-radius: 4px; }
+  .game-btn { transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease; }
+  .game-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.12); }
+  .game-btn:active:not(:disabled) { transform: translateY(1px) scale(0.97); }
+  .game-btn:disabled { opacity: 0.36; cursor: not-allowed; }
+</style>
+</head>
+<body class="matrix-bg">
+
+<canvas id="fx-canvas" class="fixed inset-0 w-full h-full pointer-events-none z-50"></canvas>
+<div id="supernova-flash"></div>
+<div id="relic-tooltip" class="relic-tooltip"></div>
+
+<div id="app-root" class="w-full h-full max-w-5xl mx-auto px-2.5 py-2 flex flex-col justify-between gap-1.5 relative">
+  <!-- ZONE 1 -->
+  <header class="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-xl glass-panel shrink-0">
+    <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+      <div class="w-6 h-6 rounded-lg bg-gradient-to-br from-cyan-400 to-purple-500 flex items-center justify-center font-black text-slate-950 text-xs shadow shrink-0">2K</div>
+      <span class="font-black tracking-wide text-xs sm:text-sm bg-gradient-to-r from-slate-100 to-cyan-200 bg-clip-text text-transparent truncate">奇点矩阵 v2.0</span>
+      <span id="stage-badge" class="px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-bold bg-slate-800/95 text-amber-300 border border-amber-400/35 font-mono-num shrink-0">1/6 第一幕·小怪</span>
+      <span id="gold-badge" class="px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-extrabold bg-amber-500/15 text-amber-300 border border-amber-400/40 font-mono-num shrink-0">💰 35G</span>
+      <span id="turn-badge" class="hidden md:inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-800/70 text-slate-300 font-mono-num shrink-0">步数 0</span>
+      <span id="aura-badge" class="hidden px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/50 shrink-0">☀️ +0%</span>
+    </div>
+    <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+      <button id="btn-skip-tut" class="hidden game-btn px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/60 text-[11px] font-bold text-amber-300">跳过引导</button>
+      <button id="btn-guide" class="game-btn px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/50 text-[11px] font-semibold text-cyan-300 flex items-center gap-1"><span>📖</span><span class="hidden sm:inline">规则</span></button>
+      <button id="btn-sound" class="game-btn w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/50 text-xs flex items-center justify-center">🔊</button>
+      <button id="btn-restart" class="game-btn px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/50 text-[11px] font-semibold text-slate-300">↺ 重开</button>
+    </div>
+  </header>
+
+  <!-- ZONE 2 -->
+  <section id="enemy-panel" class="glass-panel rounded-xl px-3 py-2 shrink-0 relative overflow-hidden">
+    <div class="flex items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2.5 flex-1 min-w-0">
+        <div id="enemy-avatar-wrap" class="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-slate-900/95 border border-slate-700/80 flex items-center justify-center shrink-0 relative shadow-inner">
+          <div id="enemy-svg" class="w-10 h-10 sm:w-12 sm:h-12 enemy-idle"></div>
+          <span id="boss-phase-tag" class="hidden absolute -bottom-1 -right-1 px-1 py-0.5 text-[9px] font-black rounded bg-rose-600 text-white shadow">P2</span>
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <h2 id="enemy-name" class="font-bold text-sm sm:text-base text-slate-100 truncate">冰霜哨兵</h2>
+            <span id="enemy-armor-badge" class="hidden px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/45 text-cyan-300 text-[10px] font-bold font-mono-num">🛡️ 0</span>
+            <span id="enemy-poison-badge" class="hidden px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/45 text-emerald-300 text-[10px] font-bold font-mono-num">☠️ 0</span>
+            <span id="enemy-mechanic-badge" class="hidden px-1.5 py-0.5 rounded bg-purple-500/25 border border-purple-400/50 text-purple-200 text-[10px] font-bold font-mono-num">⚡ 机制</span>
+          </div>
+          <div class="mt-1 relative h-4 sm:h-5 bg-slate-900/95 rounded-lg overflow-hidden border border-slate-700/80">
+            <div id="enemy-hp-trail" class="absolute inset-y-0 left-0 bg-amber-400/60 transition-all duration-500" style="width:100%"></div>
+            <div id="enemy-hp-bar" class="absolute inset-y-0 left-0 bg-gradient-to-r from-rose-600 via-red-500 to-rose-400 transition-all duration-200" style="width:100%"></div>
+            <div id="boss-lock-line" class="hidden absolute inset-y-0 left-1/2 w-0.5 bg-amber-300/95 z-10 shadow-[0_0_6px_#FACC15]"></div>
+            <div id="enemy-hp-text" class="relative z-10 w-full h-full flex items-center justify-center text-[11px] font-extrabold font-mono-num text-white drop-shadow">80 / 80</div>
+          </div>
+          <div id="enemy-warning-text" class="mt-0.5 text-[10px] sm:text-[11px] text-slate-300 truncate">干扰预告</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <div id="intent-card" class="px-2.5 py-1.5 rounded-xl bg-slate-900/95 border border-rose-500/40 flex flex-col items-end justify-center min-w-[94px] sm:min-w-[122px]">
+          <div class="flex items-center gap-1 text-xs sm:text-sm font-black text-rose-400">
+            <span id="intent-icon">⚔️</span>
+            <span id="intent-val" class="font-mono-num">11 伤害</span>
+          </div>
+          <div id="intent-sub" class="text-[10px] text-sky-300 font-semibold truncate max-w-[120px]">+冻结1格(2步)</div>
+        </div>
+        <div id="countdown-box" class="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-gradient-to-b from-slate-800 to-slate-900 border-2 border-amber-400/60 flex flex-col items-center justify-center shadow-lg transition-all">
+          <span class="text-[9px] text-slate-400 font-bold leading-none">倒计时</span>
+          <span id="enemy-countdown" class="text-xl sm:text-2xl font-black font-mono-num text-amber-300 leading-tight">3</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ZONE 3 -->
+  <main class="flex-1 min-h-0 flex flex-col items-center justify-center relative">
+    <!-- Zero-Popup Tutorial Micro-Bubble -->
+    <div id="tut-bubble" class="hidden absolute top-0 z-30 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 font-black text-xs sm:text-sm shadow-[0_0_20px_rgba(250,204,21,0.75)] flex items-center gap-1.5 animate-bounce">
+      <span>👆</span><span id="tut-bubble-text">向右滑动 → 攻击敌人！</span>
+    </div>
+
+    <!-- Active Targeting Banner -->
+    <div id="target-banner" class="hidden absolute top-0 z-30 px-3 py-1 rounded-full bg-amber-400 text-slate-950 font-black text-xs shadow-lg flex items-center gap-2">
+      <span id="target-banner-msg">请选择目标格子</span>
+      <button id="btn-cancel-target" class="px-1.5 py-0.5 rounded bg-slate-950/20 hover:bg-slate-950/35 text-[10px] font-extrabold">取消 (ESC)</button>
+    </div>
+
+    <div class="board-frame">
+      <div></div>
+      <div id="rail-up" class="rail-bar rail-v">↑ 纵向护盾 ↑</div>
+      <div></div>
+      <div id="rail-left" class="rail-bar rail-h">← 攻击</div>
+      <div id="board-shell" class="board-shell">
+        <div id="grid-bg" class="grid-bg"></div>
+        <div id="tile-layer" class="tile-layer"></div>
+        <div id="wave-overlay" class="wave-overlay"></div>
+        <div id="drag-watermark"></div>
+      </div>
+      <div id="rail-right" class="rail-bar rail-h">攻击 →</div>
+      <div></div>
+      <div id="rail-down" class="rail-bar rail-v">↓ 纵向护盾 ↓</div>
+      <div></div>
+    </div>
+  </main>
+
+  <!-- ZONE 4 & 5 -->
+  <section class="glass-panel rounded-xl px-2.5 py-2 shrink-0 flex flex-col gap-1.5">
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
+      <div class="md:col-span-5 flex items-center gap-2.5">
+        <div id="player-avatar" class="w-11 h-11 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center shrink-0"></div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between gap-1">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span id="player-name" class="font-bold text-xs sm:text-sm text-slate-100 truncate">铸炉重甲·巴顿</span>
+              <span id="player-shield-pill" class="px-1.5 py-0.5 rounded-md bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 text-[11px] font-extrabold font-mono-num flex items-center gap-0.5 shrink-0">🛡️ <span id="player-shield-val">0</span></span>
+              <span id="barton-keep-pill" class="hidden px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[10px] font-bold font-mono-num shrink-0">余盾+0</span>
+            </div>
+            <span id="player-hp-num" class="text-[11px] font-bold font-mono-num text-emerald-300 shrink-0">95/95</span>
+          </div>
+          <div class="mt-1 flex items-center gap-1.5">
+            <div class="flex-1 h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700/80">
+              <div id="player-hp-bar" class="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-300" style="width:100%"></div>
+            </div>
+            <span id="incoming-badge" class="px-1.5 py-0.5 rounded text-[9px] font-extrabold font-mono-num shrink-0 bg-slate-800 text-slate-300 border border-slate-700">下击 11</span>
+          </div>
+          <div id="passive-bar" class="mt-1 flex items-center justify-between gap-1.5 text-[10px]"></div>
+        </div>
+      </div>
+
+      <div class="md:col-span-3 flex items-center gap-1.5 overflow-x-auto py-0.5">
+        <span class="text-[10px] font-bold text-slate-400 shrink-0">遗物:</span>
+        <div id="relic-list" class="flex items-center gap-1 flex-wrap"></div>
+      </div>
+
+      <div class="md:col-span-4 grid grid-cols-4 gap-1">
+        <button id="scroll-hammer" class="game-btn px-1.5 py-1.5 rounded-lg bg-gradient-to-b from-slate-800 to-slate-900 border border-rose-400/40 flex items-center justify-center gap-0.5 text-[10px] sm:text-[11px] font-bold text-slate-100" title="碎石重锤：销毁任意方块/碎石或瞬间破冰">
+          <span>🔨</span><span class="truncate">重锤</span><span id="cnt-hammer" class="px-1 rounded bg-rose-500/25 text-rose-300 font-mono-num text-[9px]">1</span>
+        </button>
+        <button id="scroll-swap" class="game-btn px-1.5 py-1.5 rounded-lg bg-gradient-to-b from-slate-800 to-slate-900 border border-amber-400/40 flex items-center justify-center gap-0.5 text-[10px] sm:text-[11px] font-bold text-slate-100" title="量子换位：互换任意两格位置">
+          <span>🔄</span><span class="truncate">换位</span><span id="cnt-swap" class="px-1 rounded bg-amber-500/25 text-amber-300 font-mono-num text-[9px]">1</span>
+        </button>
+        <button id="scroll-hourglass" class="game-btn px-1.5 py-1.5 rounded-lg bg-gradient-to-b from-slate-800 to-slate-900 border border-cyan-400/40 flex items-center justify-center gap-0.5 text-[10px] sm:text-[11px] font-bold text-slate-100" title="时停沙漏：敌人倒计时延长 +2 步">
+          <span>⏳</span><span class="truncate">时停</span><span id="cnt-hourglass" class="px-1 rounded bg-cyan-500/25 text-cyan-300 font-mono-num text-[9px]">1</span>
+        </button>
+        <button id="scroll-phase_unity" class="game-btn px-1.5 py-1.5 rounded-lg bg-gradient-to-b from-slate-800 to-slate-900 border border-purple-400/40 flex items-center justify-center gap-0.5 text-[10px] sm:text-[11px] font-bold text-slate-100" title="相位合一：下一次有效滑动同时获得 100% 伤害与 100% 护盾">
+          <span>☯️</span><span class="truncate">合一</span><span id="cnt-phase_unity" class="px-1 rounded bg-purple-500/25 text-purple-300 font-mono-num text-[9px]">0</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-700/50 text-[11px]">
+      <div id="battle-log" class="text-slate-300 truncate flex-1">
+        <span class="text-cyan-400 font-bold">[提示]</span> 拖拽滑动实时预演攻防光轨：横向攻击，纵向叠盾！
+      </div>
+      <div id="unity-buff-pill" class="hidden px-2 py-0.5 rounded bg-purple-500/30 border border-purple-400 text-purple-200 text-[10px] font-black animate-pulse shrink-0">☯️ 下步双效激活</div>
+    </div>
+  </section>
+</div>
+
+<!-- 1. Character Select + Zero-Popup Tutorial Entry Modal -->
+<div id="modal-char" class="fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-3">
+  <div class="glass-panel rounded-2xl max-w-4xl w-full max-h-[94dvh] flex flex-col overflow-hidden border border-cyan-500/35">
+    <div class="px-5 py-4 border-b border-slate-800 text-center bg-gradient-to-r from-cyan-950/45 via-slate-900 to-rose-950/45">
+      <div class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-widest uppercase bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 mb-1">2048 × ROGUELIKE TACTICAL COMBAT · v2.0</div>
+      <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">奇点矩阵 2048</h1>
+      <p class="text-xs sm:text-sm text-slate-400 mt-1">完整验证原型：零弹窗新手引导 · 3 角色流派 · 双生镜魔 · 矩阵黑市 · 奇点主宰</p>
+      <div class="mt-2.5 flex items-center justify-center">
+        <button onclick="startTutorialMode()" class="game-btn px-4 py-1.5 rounded-full bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 font-black text-xs shadow-[0_0_18px_rgba(250,204,21,0.45)] flex items-center gap-1.5">
+          <span>🎓</span><span>进入 3 分钟「零弹窗新手引导」（固定发牌体验横攻纵防 + 256 超新星）</span>
+        </button>
+      </div>
+    </div>
+    <div class="p-4 grid grid-cols-1 md:grid-cols-3 gap-3 overflow-y-auto modal-scroll">
+      <button onclick="startGame('barton')" class="game-btn text-left p-4 rounded-xl bg-slate-900/95 border border-slate-700 hover:border-amber-400/85 flex flex-col gap-2.5 group">
+        <div class="flex items-center justify-between">
+          <div class="w-12 h-12 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center" id="pick-svg-barton"></div>
+          <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-mono-num text-xs font-extrabold">❤️ 95 HP</span>
+        </div>
+        <div>
+          <h3 class="text-base font-black text-amber-300 group-hover:text-amber-200">铸炉重甲 · 巴顿</h3>
+          <div class="text-[11px] font-bold text-slate-400">长距冲撞 / 余盾反击 / 熔铸盾块</div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-slate-950/85 border border-slate-800 text-xs leading-relaxed text-slate-300 flex-1 space-y-1.5">
+          <div><span class="text-amber-400 font-bold">【重锤惯性】</span>滑行 <span class="text-white font-bold">3 格</span>合并产出 <span class="text-amber-300 font-bold">+40%</span>；敌袭后留至多 <span class="text-cyan-300 font-bold">15 余盾</span>，下次横攻附 <span class="text-rose-300 font-bold">50% 余盾伤</span>。</div>
+          <div><span class="text-cyan-300 font-bold">【专属·熔铸盾块】</span>任意方向合并产 <span class="text-white font-bold">70% 伤害 + 70% 护盾</span>。</div>
+        </div>
+        <div class="w-full py-1.5 rounded-lg bg-amber-500/20 group-hover:bg-amber-500 text-amber-300 group-hover:text-slate-950 text-center text-xs font-black transition-colors">选择巴顿出征</div>
+      </button>
+
+      <button onclick="startGame('vera')" class="game-btn text-left p-4 rounded-xl bg-slate-900/95 border border-slate-700 hover:border-cyan-400/85 flex flex-col gap-2.5 group">
+        <div class="flex items-center justify-between">
+          <div class="w-12 h-12 rounded-xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center" id="pick-svg-vera"></div>
+          <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-mono-num text-xs font-extrabold">❤️ 70 HP</span>
+        </div>
+        <div>
+          <h3 class="text-base font-black text-cyan-300 group-hover:text-cyan-200">幽影织梭 · 薇拉</h3>
+          <div class="text-[11px] font-bold text-slate-400">轴向折返 / 连携控场 / 百变幻影块</div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-slate-950/85 border border-slate-800 text-xs leading-relaxed text-slate-300 flex-1 space-y-1.5">
+          <div><span class="text-cyan-400 font-bold">【相位残影】</span>垂直交替合并生 2 步<span class="text-cyan-300 font-bold">「全息 2」</span>；每交替 <span class="text-amber-300 font-bold">3 次</span>敌方倒计时 <span class="text-cyan-300 font-bold">+1 步</span>。</div>
+          <div><span class="text-purple-300 font-bold">【专属·百变幻影】</span>与任意 <span class="text-white font-bold">≤32</span> 正数方块直接拟态合并升级。</div>
+        </div>
+        <div class="w-full py-1.5 rounded-lg bg-cyan-500/20 group-hover:bg-cyan-400 text-cyan-300 group-hover:text-slate-950 text-center text-xs font-black transition-colors">选择薇拉出征</div>
+      </button>
+
+      <button onclick="startGame('solen')" class="game-btn text-left p-4 rounded-xl bg-slate-900/95 border border-slate-700 hover:border-purple-400/85 flex flex-col gap-2.5 group">
+        <div class="flex items-center justify-between">
+          <div class="w-12 h-12 rounded-xl bg-purple-500/15 border border-purple-400/40 flex items-center justify-center" id="pick-svg-solen"></div>
+          <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-mono-num text-xs font-extrabold">❤️ 80 HP</span>
+        </div>
+        <div>
+          <h3 class="text-base font-black text-purple-300 group-hover:text-purple-200">熵增炼金师 · 索伦</h3>
+          <div class="text-[11px] font-bold text-slate-400">反物质湮灭 / 剧毒药瓶 / 销毁回血</div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-slate-950/85 border border-slate-800 text-xs leading-relaxed text-slate-300 flex-1 space-y-1.5">
+          <div><span class="text-purple-400 font-bold">【等价烧瓶】</span>销毁回 <span class="text-emerald-300 font-bold">2 HP</span> 并充能（初始 3/5）；满 5 免费<span class="text-amber-300 font-bold">翻倍</span>或<span class="text-purple-300 font-bold">反物质化</span>（4 倍真伤湮灭）。</div>
+          <div><span class="text-emerald-300 font-bold">【专属·不稳定药瓶】</span>合掉叠毒，归零自爆 <span class="text-white font-bold">2.5倍</span> 伤并清障！</div>
+        </div>
+        <div class="w-full py-1.5 rounded-lg bg-purple-500/20 group-hover:bg-purple-400 text-purple-300 group-hover:text-slate-950 text-center text-xs font-black transition-colors">选择索伦出征</div>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- 2. Relic Draft Modal -->
+<div id="modal-reward" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-3">
+  <div class="glass-panel rounded-2xl max-w-2xl w-full max-h-[92dvh] flex flex-col overflow-hidden border border-amber-400/45">
+    <div class="px-5 py-3.5 border-b border-slate-800 bg-gradient-to-r from-amber-950/45 via-slate-900 to-cyan-950/45 text-center">
+      <div class="text-xs font-bold text-amber-400 tracking-widest">STAGE CLEAR</div>
+      <h2 id="reward-title" class="text-xl sm:text-2xl font-black text-white mt-0.5">胜利！</h2>
+      <div id="reward-carry-info" class="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs"></div>
+    </div>
+    <div class="p-4 overflow-y-auto modal-scroll">
+      <div class="text-xs font-bold text-slate-300 mb-2.5 text-center">选择 1 件核心遗物加入构筑：</div>
+      <div id="reward-relic-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 3. Random Event Modal -->
+<div id="modal-event" class="hidden fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-3">
+  <div class="glass-panel rounded-2xl max-w-xl w-full max-h-[92dvh] flex flex-col overflow-hidden border border-purple-400/45">
+    <div class="px-5 py-4 border-b border-slate-800 bg-gradient-to-r from-purple-950/50 via-slate-900 to-amber-950/40 text-center">
+      <div class="text-[11px] font-bold text-purple-300 tracking-widest">STAGE 3/6 · 矩阵奇遇事件</div>
+      <h2 id="event-title" class="text-xl sm:text-2xl font-black text-white mt-1"></h2>
+      <p id="event-desc" class="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed"></p>
+    </div>
+    <div id="event-choices" class="p-4 space-y-2.5 overflow-y-auto modal-scroll"></div>
+  </div>
+</div>
+
+<!-- 4. Matrix Black Market Shop Modal -->
+<div id="modal-shop" class="hidden fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-3">
+  <div class="glass-panel rounded-2xl max-w-4xl w-full max-h-[94dvh] flex flex-col overflow-hidden border border-amber-400/50">
+    <div class="px-4 py-3 border-b border-slate-800 bg-gradient-to-r from-amber-950/50 via-slate-900 to-purple-950/40 flex items-center justify-between gap-2">
+      <div>
+        <div class="text-[10px] font-bold text-amber-400 tracking-widest">STAGE 5/6 · MATRIX BLACK MARKET</div>
+        <h2 class="text-lg sm:text-xl font-black text-white">矩阵黑市 · 终局战前整备</h2>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="shop-hp-pill" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-mono-num text-xs font-extrabold">❤️ 80/80</span>
+        <span id="shop-gold-pill" class="px-3 py-1 rounded-lg bg-amber-500/25 border border-amber-400 text-amber-300 font-mono-num text-sm font-black">💰 120G</span>
+      </div>
+    </div>
+    <div class="p-3.5 grid grid-cols-1 lg:grid-cols-12 gap-3.5 overflow-y-auto modal-scroll">
+      <div class="lg:col-span-7 space-y-3">
+        <div>
+          <div class="text-xs font-bold text-amber-300 mb-1.5">⚙️ 矩阵基建与战备服务</div>
+          <div id="shop-services" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </div>
+        <div>
+          <div class="text-xs font-bold text-purple-300 mb-1.5">💎 黑市遗物专柜</div>
+          <div id="shop-relics" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </div>
+        <div>
+          <div class="text-xs font-bold text-cyan-300 mb-1.5">📜 战术卷轴补给</div>
+          <div id="shop-scrolls" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div>
+        </div>
+      </div>
+      <div class="lg:col-span-5 p-3 rounded-xl bg-slate-900/95 border border-slate-700/80 flex flex-col justify-between gap-2.5">
+        <div>
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-amber-300">🗺️ 永久棋盘地形改造</span>
+            <span id="shop-terrain-status" class="text-[10px] font-bold text-slate-400">先在左侧购买改造权</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1 leading-relaxed">
+            • <span class="text-amber-300 font-bold">增幅格</span>：在此格合并产出永久 <span class="text-white font-bold">+40%</span><br>
+            • <span class="text-emerald-300 font-bold">回收格</span>：每 3 步自动销毁其上的 <span class="text-white font-bold">2</span>
+          </p>
+        </div>
+        <div id="shop-mini-board" class="grid grid-cols-4 gap-1.5 aspect-square max-w-[230px] w-full mx-auto p-2 rounded-xl bg-slate-950 border border-slate-800"></div>
+        <button onclick="leaveShopToBoss()" class="game-btn w-full py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-amber-500 text-white font-black text-xs sm:text-sm shadow-lg">
+          结束采购 · 迎战终极 Boss「奇点主宰」→
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 5. End Game Modal -->
+<div id="modal-end" class="hidden fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-4">
+  <div class="glass-panel rounded-2xl max-w-md w-full p-6 text-center border border-slate-700">
+    <div id="end-icon" class="text-5xl mb-2">🏆</div>
+    <h2 id="end-title" class="text-2xl font-black text-amber-300">征服奇点矩阵！</h2>
+    <p id="end-desc" class="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed"></p>
+    <div id="end-stats" class="mt-4 p-3 rounded-xl bg-slate-900/90 border border-slate-800 grid grid-cols-3 gap-2 text-xs"></div>
+    <button onclick="openCharSelect()" class="game-btn mt-5 w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-black text-sm shadow-lg">返回选人界面</button>
+  </div>
+</div>
+
+<!-- 6. Quick Guide Modal -->
+<div id="modal-guide" class="hidden fixed inset-0 z-50 bg-slate-950/88 backdrop-blur-sm flex items-center justify-center p-3">
+  <div class="glass-panel rounded-2xl max-w-lg w-full max-h-[88dvh] flex flex-col overflow-hidden border border-cyan-500/35">
+    <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+      <h3 class="font-black text-base text-cyan-300">📖 奇点矩阵 2048 v2.0 规则速览</h3>
+      <button onclick="closeGuide()" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm">✕</button>
+    </div>
+    <div class="p-4 text-xs leading-relaxed text-slate-300 space-y-2.5 overflow-y-auto modal-scroll">
+      <div class="p-2.5 rounded-lg bg-slate-900/95 border border-slate-800">
+        <div class="font-bold text-white mb-1">1. 拖拽方向预演 & 攻防转化</div>
+        • <span class="text-rose-400 font-bold">← / → 横向滑动</span>：合并数值总和转为<span class="text-rose-300 font-bold">伤害</span>攻击敌人。<br>
+        • <span class="text-cyan-400 font-bold">↑ / ↓ 纵向滑动</span>：合并数值总和转为<span class="text-cyan-300 font-bold">护盾</span>抵挡攻击。<br>
+        • 拖动超 18px 点亮对应光轨；拉回起点 12px 内可无损取消。
+      </div>
+      <div class="p-2.5 rounded-lg bg-slate-900/95 border border-slate-800">
+        <div class="font-bold text-amber-300 mb-1">2. 奇点超新星（默认 256 触发）</div>
+        合成阈值方块触发 <span class="text-amber-300 font-bold">80ms 顿帧爆发</span>：造成 1.5 倍当前方向巨额攻/盾，震碎全盘障碍，坍缩为 2× 暴击 16 并获永久 +15% 光环！
+      </div>
+      <div class="p-2.5 rounded-lg bg-slate-900/95 border border-slate-800">
+        <div class="font-bold text-sky-300 mb-1">3. 落点预警 & 障碍破解</div>
+        • <b>⚠ 落点预警</b>：倒计时剩 1 步时目标格出现红框准星。<br>
+        • <b>冰冻 ❄️</b>：撞击或邻格合并 2 次破冰；<b>碎石 🪨</b>：重锤/坩埚/超新星可清除。
+      </div>
+    </div>
+    <div class="p-3 border-t border-slate-800">
+      <button onclick="closeGuide()" class="game-btn w-full py-2 rounded-xl bg-cyan-500 text-slate-950 font-black text-xs">返回战斗</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const SoundFX = {
+  ctx: null, enabled: true,
+  init() {
+    if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+  },
+  playTone(freq, type, duration, gainVal = 0.12, endFreq = null, delay = 0) {
+    if (!this.enabled) return; this.init(); if (!this.ctx) return;
+    const now = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+    osc.type = type; osc.frequency.setValueAtTime(freq, now);
+    if (endFreq !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(gainVal, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain); gain.connect(this.ctx.destination);
+    osc.start(now); osc.stop(now + duration + 0.02);
+  },
+  playNoise(duration, gainVal = 0.1, filterFreq = 1200, filterType = 'bandpass', delay = 0) {
+    if (!this.enabled) return; this.init(); if (!this.ctx) return;
+    const now = this.ctx.currentTime + delay;
+    const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * duration), this.ctx.sampleRate);
+    const data = buf.getChannelData(0); for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const src = this.ctx.createBufferSource(); src.buffer = buf;
+    const flt = this.ctx.createBiquadFilter(); flt.type = filterType; flt.frequency.setValueAtTime(filterFreq, now);
+    const gain = this.ctx.createGain(); gain.gain.setValueAtTime(gainVal, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    src.connect(flt); flt.connect(gain); gain.connect(this.ctx.destination);
+    src.start(now); src.stop(now + duration + 0.02);
+  },
+  slide() { this.playNoise(0.055, 0.04, 680, 'lowpass'); },
+  merge(val, comboIdx = 0) {
+    const scale = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00];
+    const exp = Math.min(7, Math.max(0, Math.round(Math.log2(Math.abs(val) || 2)) - 1));
+    const f = scale[Math.min(scale.length - 1, exp + comboIdx)] * (0.985 + Math.random() * 0.03);
+    this.playTone(f, 'triangle', 0.14, 0.11, f * 1.18);
+    this.playTone(f * 1.5, 'sine', 0.11, 0.055, f * 1.75, 0.018);
+  },
+  attack(heavy = false) { this.playTone(heavy ? 148 : 195, 'sawtooth', heavy ? 0.22 : 0.13, heavy ? 0.15 : 0.1, 40); this.playNoise(heavy ? 0.16 : 0.08, heavy ? 0.14 : 0.08, 950, 'bandpass'); },
+  shield() { this.playTone(520, 'sine', 0.19, 0.09, 780); this.playTone(780, 'triangle', 0.22, 0.065, 1040, 0.025); },
+  iceCrack() { this.playNoise(0.085, 0.12, 3400, 'highpass'); this.playTone(1850, 'sine', 0.08, 0.07, 1100); },
+  iceShatter() { this.playNoise(0.18, 0.18, 2800, 'highpass'); this.playTone(2250, 'triangle', 0.14, 0.09, 900); },
+  annihilate() { this.playTone(320, 'sawtooth', 0.32, 0.16, 46); this.playTone(640, 'sine', 0.28, 0.12, 1280, 0.04); },
+  supernova() {
+    this.playTone(115, 'sawtooth', 0.52, 0.18, 32, 0);
+    [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.playTone(f, 'triangle', 0.55, 0.085, f * 1.03, i * 0.04));
+    this.playNoise(0.36, 0.14, 1300, 'lowpass', 0.05);
+  },
+  enemyHit() { this.playTone(130, 'square', 0.22, 0.13, 36); this.playNoise(0.16, 0.14, 420, 'lowpass'); },
+  bombDefuse() { this.playTone(440, 'sine', 0.12, 0.1, 660); this.playTone(660, 'sine', 0.16, 0.1, 880, 0.07); },
+  bombExplode() { this.playTone(95, 'sawtooth', 0.36, 0.18, 28); this.playNoise(0.32, 0.22, 500, 'lowpass'); },
+  coin() { this.playTone(987.77, 'sine', 0.09, 0.09, 987.77); this.playTone(1318.51, 'sine', 0.18, 0.09, 1318.51, 0.06); },
+  rotate() { this.playTone(220, 'sine', 0.28, 0.1, 440); },
+  click() { this.playTone(640, 'sine', 0.05, 0.06, 760); },
+  victory() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.playTone(f, 'triangle', 0.28, 0.1, f, i * 0.085)); },
+  defeat() { [320, 270, 220, 155].forEach((f, i) => this.playTone(f, 'sawtooth', 0.3, 0.09, f * 0.92, i * 0.11)); }
+};
+
+const FXCanvas = {
+  canvas: null, ctx: null, particles: [],
+  init() {
+    this.canvas = document.getElementById('fx-canvas');
+    this.ctx = this.canvas.getContext('2d');
+    const resize = () => { this.canvas.width = window.innerWidth; this.canvas.height = window.innerHeight; };
+    window.addEventListener('resize', resize); resize();
+    requestAnimationFrame(() => this.loop());
+  },
+  burst(x, y, color, count = 14, speed = 4.5, size = 3.5) {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+      const spd = speed * (0.45 + Math.random() * 0.9);
+      this.particles.push({ x, y, vx: Math.cos(ang)*spd, vy: Math.sin(ang)*spd, life: 1, decay: 0.025 + Math.random()*0.025, color, size: size*(0.6+Math.random()*0.8) });
+    }
+  },
+  loop() {
+    const { ctx, canvas } = this; ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.x += p.vx; p.y += p.vy; p.vx *= 0.95; p.vy *= 0.95; p.life -= p.decay;
+      if (p.life <= 0) { this.particles.splice(i, 1); continue; }
+      ctx.globalAlpha = p.life; ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1; requestAnimationFrame(() => this.loop());
+  }
+};
+
+const SVGS = {
+  barton: `<svg viewBox="0 0 64 64" class="w-full h-full"><path d="M32 6L52 15v16c0 14-8.5 23.5-20 27C20.5 54.5 12 45 12 31V15L32 6z" fill="#78350f" stroke="#FACC15" stroke-width="3"/><path d="M22 28h20v6H22zm7-9h6v24h-6z" fill="#fef3c7"/></svg>`,
+  vera: `<svg viewBox="0 0 64 64" class="w-full h-full"><polygon points="32,6 56,32 32,58 8,32" fill="#083344" stroke="#00E5FF" stroke-width="3"/><circle cx="32" cy="32" r="7" fill="#ccfbf1"/><path d="M12 32h12m16 0h12" stroke="#5eead4" stroke-width="2.5"/></svg>`,
+  solen: `<svg viewBox="0 0 64 64" class="w-full h-full"><path d="M25 10h14v10l13 26a6 6 0 0 1-5.4 8.6H17.4A6 6 0 0 1 12 46l13-26V10z" fill="#3b0764" stroke="#c084fc" stroke-width="3"/><path d="M18 42h28l4 8H14l4-8z" fill="#a855f7" opacity="0.75"/></svg>`,
+  sentinel: `<svg viewBox="0 0 64 64" class="w-full h-full"><polygon points="32,4 54,18 50,48 32,60 14,48 10,18" fill="#1e3a5f" stroke="#7AA2F7" stroke-width="3"/><circle cx="24" cy="29" r="3.5" fill="#e0f2fe"/><circle cx="40" cy="29" r="3.5" fill="#e0f2fe"/><path d="M24 41l8-4 8 4" stroke="#bae6fd" stroke-width="2.5" fill="none"/></svg>`,
+  bomber: `<svg viewBox="0 0 64 64" class="w-full h-full"><circle cx="32" cy="36" r="20" fill="#450a0a" stroke="#FF4D4F" stroke-width="3"/><path d="M32 16c2-7 8-10 15-8" stroke="#FACC15" stroke-width="3" fill="none"/><circle cx="48" cy="9" r="4" fill="#fde047"/><circle cx="25" cy="34" r="3.5" fill="#fca5a5"/><circle cx="39" cy="34" r="3.5" fill="#fca5a5"/></svg>`,
+  mirror: `<svg viewBox="0 0 64 64" class="w-full h-full"><polygon points="32,4 56,32 32,60 8,32" fill="#1e1b4b" stroke="#A855F7" stroke-width="3"/><line x1="32" y1="6" x2="32" y2="58" stroke="#e9d5ff" stroke-width="2" stroke-dasharray="4 3"/><polygon points="26,22 16,32 26,42" fill="#00E5FF" opacity="0.75"/><polygon points="38,22 48,32 38,42" fill="#FF4D4F" opacity="0.75"/></svg>`,
+  overlord: `<svg viewBox="0 0 64 64" class="w-full h-full"><circle cx="32" cy="32" r="22" fill="#090d16" stroke="#A855F7" stroke-width="3"/><ellipse cx="32" cy="32" rx="28" ry="10" fill="none" stroke="#FACC15" stroke-width="2.5" transform="rotate(-24 32 32)"/><circle cx="32" cy="32" r="8" fill="#4c1d95" stroke="#e9d5ff" stroke-width="2"/><circle cx="32" cy="32" r="4" fill="#FF4D4F"/></svg>`
+};
+
+const CHARACTERS = {
+  barton: { id: 'barton', name: '铸炉重甲·巴顿', maxHp: 95, passiveName: '重锤惯性', passiveDesc: '滑行3格合并+40%；保留至多15余盾，下次横攻附50%余盾伤。熔铸盾块任意方向合并产70%攻+70%盾。' },
+  vera:   { id: 'vera',   name: '幽影织梭·薇拉', maxHp: 70, passiveName: '相位残影', passiveDesc: '垂直交替合并生2步全息2；每交替3次敌方倒计时+1。百变幻影块可与≤32正数通配合并。' },
+  solen:  { id: 'solen',  name: '熵增炼金师·索伦', maxHp: 80, passiveName: '等价烧瓶', passiveDesc: '销毁/湮灭回2HP充能1层；满5层免费翻倍或反物质化（4倍真伤湮灭）。不稳定药瓶合掉叠毒，归零自爆2.5倍伤。' }
+};
+
+const RELIC_POOL = [
+  { id: 'combo_metronome', name: '连击节拍器', icon: '🎵', tag: '连携', desc: '单步多消连携倍率强化为 1.5^(合并数-1)。' },
+  { id: 'cross_clash', name: '十字交锋', icon: '⚔️', tag: '倍率', desc: '本步轴向与上步垂直且合并，本次总产出翻倍（×2）。' },
+  { id: 'overload_scavenger', name: '过载清道夫', icon: '🚀', tag: '清场', desc: '合并后空格≤3，发射18伤飞弹并随机销毁1个「2」。' },
+  { id: 'alchemy_crucible', name: '炼金坩埚', icon: '🔥', tag: '主动', desc: '点击遗物引爆≥64方块（不耗步）：造3倍伤并震碎十字障碍！' },
+  { id: 'blade_detachment', name: '断舍离之刃', icon: '🗡️', tag: '成长', desc: '本战每销毁/湮灭1格，后续每次合并基础产出永久 +4。' },
+  { id: 'phoenix_ash', name: '凤凰灰烬', icon: '🦅', tag: '闭环', desc: '数值≥4方块销毁时，在空位生成原值1/4且带2×暴击的灼热块。' },
+  { id: 'absolute_zero_core', name: '绝对零度核', icon: '❄️', tag: '反制', desc: '场上每有1障碍格（冰/石/炸弹），合并伤+25%、护盾+50%。' },
+  { id: 'equivalent_scale', name: '等价天平', icon: '⚖️', tag: '盾反', desc: '敌袭后未被击破的剩余护盾转化为等额真实伤害反击敌人。' },
+  { id: 'spatial_warper', name: '空间折跃仪', icon: '🌀', tag: '拓扑', desc: '边缘方块可穿墙与对侧边缘同值合并，触发1.5×折跃暴击！' },
+  { id: 'quantum_entanglement', name: '量子纠缠', icon: '⚛️', tag: '额外步', desc: '单步触发3+合并获1次免费追加步（每3步限1次）。' }
+];
+
+const SCROLL_INFO = {
+  hammer: { name: '碎石重锤', icon: '🔨', price: 40, desc: '销毁任意方块/碎石/炸弹，或直接破冰' },
+  swap: { name: '量子换位', icon: '🔄', price: 40, desc: '互换棋盘任意两格位置' },
+  hourglass: { name: '时停沙漏', icon: '⏳', price: 45, desc: '敌人倒计时延长 +2 步' },
+  phase_unity: { name: '相位合一', icon: '☯️', price: 55, desc: '下次有效滑动同时产100%伤害与100%护盾' }
+};
+
+const RUN_STAGES = [
+  { type: 'battle', badge: '1/6 第一幕·小怪', name: '冰霜哨兵', svgKey: 'sentinel', maxHp: 80, goldReward: 38, isBoss: false,
+    intents: [
+      { type: 'attack_freeze', dmg: 11, freezeTurns: 2, targetKind: 'freeze', steps: 3, label: '凛冬封锁', sub: '+冻结1格(2步)', warn: '⚠️ 倒计时剩1步时棋盘出现红框落点预警！' },
+      { type: 'attack', dmg: 14, steps: 3, label: '寒冰斩击', sub: '纯伤害打击', warn: '可撞击或邻格合并2次提前破冰！' }
+    ]
+  },
+  { type: 'battle', badge: '2/6 第一幕·精英', name: '虚空爆破手', svgKey: 'bomber', maxHp: 155, goldReward: 58, isBoss: false,
+    intents: [
+      { type: 'attack_bomb', dmg: 14, bombTurns: 4, targetKind: 'bomb', steps: 3, label: '腐化投弹', sub: '+投掷炸弹4(4步)', warn: '⚠️ 4步内用4合并拆弹可反伤 32 真伤！' },
+      { type: 'attack', dmg: 19, steps: 3, label: '虚空爆震', sub: '高额冲击', warn: '炸弹归零爆炸扣 24 真伤并留下碎石！' }
+    ]
+  },
+  { type: 'event', badge: '3/6 矩阵奇遇' },
+  { type: 'battle', badge: '4/6 第二幕·Boss', name: '双生镜魔', svgKey: 'mirror', maxHp: 460, goldReward: 95, isBoss: true, bossType: 'mirror',
+    intents: [{ type: 'mirror_cycle', dmg: 24, steps: 3, label: '棱镜折射', sub: '切换滤波盾法则', warn: '⚠️ 高频盾限伤36，低频盾免疫单次<16伤！' }]
+  },
+  { type: 'shop', badge: '5/6 矩阵黑市' },
+  { type: 'battle', badge: '6/6 终幕·最终Boss', name: '奇点主宰·重力畸变体', svgKey: 'overlord', maxHp: 820, goldReward: 150, isBoss: true, bossType: 'overlord',
+    intents: [
+      { type: 'gravity_lock', dmg: 30, steps: 3, label: '重力封锁', sub: '+封锁1方向(2步)', warn: '⚠️ 半血后开启每4步90°维度翻转与中心引力井！' },
+      { type: 'gravity_stone', dmg: 34, targetKind: 'stone', steps: 3, label: '陨石塌陷', sub: '+空位坠落碎石', warn: '⚠️ 关注红框落石预警，碎石可用重锤/超新星清场！' }
+    ]
+  }
+];
+
+let G = null, tileIdSeq = 1, hitstopLock = false;
+
+function createEmptyGrid() { return Array.from({ length: 4 }, () => Array(4).fill(null)); }
+function hasRelic(id) { return G && G.relics.includes(id); }
+
+function createInitialState(charKey, tutorialMode = false) {
+  const charDef = CHARACTERS[charKey];
+  return {
+    charKey, charDef, tutorialMode, tutStage: 0, tutStep: 0, tutAllowedDirs: null,
+    stageIdx: 0, gold: 35, turn: 0, totalDamageDealt: 0, totalSupernovas: 0, carryTiles: [],
+    supernovaThreshold: 256, supernovaMult: 1.5, highSpawnBonus: 0,
+    terrainGrid: Array.from({ length: 4 }, () => Array(4).fill(null)),
+    player: {
+      hp: charDef.maxHp, maxHp: charDef.maxHp, shield: 0, bartonCarryShield: 0,
+      lastAxis: null, veraAltCount: 0, solenCharge: charKey === 'solen' ? 3 : 0,
+      supernovaStacks: 0, detachmentBonus: 0, phaseUnityActive: false, quantumCooldown: 0
+    },
+    relics: [], scrolls: { hammer: 1, swap: 1, hourglass: 1, phase_unity: 0 },
+    enemy: null, grid: createEmptyGrid(), lockedDir: null, lockedDirTurns: 0,
+    targeting: null, shopState: null, over: false
+  };
+}
+
+function makeTile(val, opts = {}) {
+  return {
+    id: tileIdSeq++, val: opts.isStone ? 0 : val,
+    isAegis: !!opts.isAegis, isPrism: !!opts.isPrism, isFlask: !!opts.isFlask, flaskTurns: opts.flaskTurns || 0,
+    isHolo: !!opts.isHolo, holoTurns: opts.holoTurns || 0, crit: !!opts.crit,
+    frozen: opts.frozen || 0, iceHp: opts.iceHp || 0,
+    isBomb: !!opts.isBomb, bombTurns: opts.bombTurns || 0, isStone: !!opts.isStone,
+    justMerged: false, isNew: !opts.noAnim
+  };
+}
+
+/* ==================== ZERO-POPUP 3-BATTLE TUTORIAL ==================== */
+function startTutorialMode() {
+  SoundFX.init(); SoundFX.click();
+  ['modal-char', 'modal-end', 'modal-reward', 'modal-event', 'modal-shop'].forEach(id => document.getElementById(id).classList.add('hidden'));
+  G = createInitialState('barton', true);
+  document.getElementById('btn-skip-tut').classList.remove('hidden');
+  setupTutorialStage(0);
+}
+
+function setupTutorialStage(idx) {
+  G.tutStage = idx; G.tutStep = 0; G.grid = createEmptyGrid(); G.player.shield = 0; G.targeting = null;
+  if (idx === 0) {
+    G.enemy = {
+      badge: '引导 1/3 · 横攻纵防', name: '训练靶机', svgKey: 'sentinel', maxHp: 36, hp: 36, armor: 0, poison: 0,
+      phase: 1, phaseLocked: false, intentIdx: 0, countdown: 2, pendingTarget: null,
+      intents: [{ type: 'attack', dmg: 12, steps: 2, label: '脉冲射击', sub: '基础攻击', warn: '引导1：向右攻、向下盾、向左2连携斩杀！' }]
+    };
+    G.grid[1][1] = makeTile(4); G.grid[1][2] = makeTile(4);
+    G.grid[2][1] = makeTile(8); G.grid[3][1] = makeTile(8);
+    G.tutAllowedDirs = ['right'];
+    setTutBubble('向右滑动 → 合并 4+4 攻击敌人！', ['right']);
+  } else if (idx === 1) {
+    G.enemy = {
+      badge: '引导 2/3 · 预警与破冰', name: '寒冰哨兵·原型', svgKey: 'sentinel', maxHp: 56, hp: 56, armor: 0, poison: 0,
+      phase: 1, phaseLocked: false, intentIdx: 0, countdown: 1, pendingTarget: { r: 1, c: 1, kind: 'freeze', label: '❄️ 冻结预警' },
+      intents: [{ type: 'attack_freeze', dmg: 10, freezeTurns: 2, targetKind: 'freeze', steps: 2, label: '冻结打击', sub: '+冻结红框格', warn: '引导2：避开红框预警，并体验重锤清障！' }]
+    };
+    G.grid[1][1] = makeTile(16); G.grid[2][0] = makeTile(16); G.grid[2][3] = makeTile(16);
+    G.grid[0][2] = makeTile(0, { isStone: true });
+    G.scrolls.hammer = 1;
+    G.tutAllowedDirs = null;
+    setTutBubble('红框下步将冻结！滑走 16 避险，或点重锤清碎石！', []);
+  } else if (idx === 2) {
+    G.enemy = {
+      badge: '引导 3/3 · 256 超新星', name: '微型奇点核', svgKey: 'overlord', maxHp: 180, hp: 180, armor: 0, poison: 0,
+      phase: 1, phaseLocked: false, intentIdx: 0, countdown: 3, pendingTarget: null,
+      intents: [{ type: 'attack', dmg: 20, steps: 3, label: '核心震荡', sub: '蓄力爆发', warn: '引导3：合出两颗 128，向左引爆 256 超新星！' }]
+    };
+    G.grid[0][0] = makeTile(128); G.grid[0][1] = makeTile(64); G.grid[1][1] = makeTile(64);
+    G.grid[2][2] = makeTile(4, { frozen: 3, iceHp: 2 }); G.grid[3][3] = makeTile(0, { isStone: true });
+    G.tutAllowedDirs = ['up'];
+    setTutBubble('向上滑动 ↑ 合出第二颗 128 并叠厚盾！', ['up']);
+  }
+  renderAll();
+}
+
+function setTutBubble(text, highlightDirs = []) {
+  const b = document.getElementById('tut-bubble');
+  if (!text) { b.classList.add('hidden'); }
+  else { document.getElementById('tut-bubble-text').textContent = text; b.classList.remove('hidden'); }
+  ['left', 'right', 'up', 'down'].forEach(d => {
+    document.getElementById(`rail-${d}`).classList.toggle('tut-highlight', highlightDirs.includes(d));
+  });
+}
+
+function advanceTutorialStep() {
+  if (!G || !G.tutorialMode) return;
+  G.tutStep++;
+  if (G.tutStage === 0) {
+    if (G.tutStep === 1) {
+      G.tutAllowedDirs = ['down'];
+      setTutBubble('敌袭将至！向下滑动 ↓ 叠 16 盾格挡！', ['down']);
+    } else if (G.tutStep === 2) {
+      // Deterministic double-merge setup for guaranteed kill!
+      if (!G.grid[3][2]) G.grid[3][2] = makeTile(16);
+      if (!G.grid[2][2]) G.grid[2][2] = makeTile(8);
+      G.tutAllowedDirs = ['left'];
+      setTutBubble('向左滑动 ← 触发 2 连携一击斩杀！', ['left']);
+    }
+  } else if (G.tutStage === 2) {
+    if (G.tutStep === 1) {
+      G.tutAllowedDirs = ['left'];
+      setTutBubble('向左滑动 ← 引爆 256 奇点超新星秒杀清盘！', ['left']);
+    }
+  }
+}
+
+/* ==================== STAGE FLOW ==================== */
+function enterStage(stageIdx) {
+  G.stageIdx = stageIdx;
+  const stageDef = RUN_STAGES[stageIdx];
+  if (stageDef.type === 'battle') setupBattleStage(stageDef);
+  else if (stageDef.type === 'event') openEventModal();
+  else if (stageDef.type === 'shop') openShopModal();
+}
+
+function setupBattleStage(def) {
+  G.player.shield = 0; G.player.bartonCarryShield = 0; G.player.lastAxis = null;
+  G.player.veraAltCount = 0; G.player.supernovaStacks = 0; G.player.detachmentBonus = 0;
+  G.player.phaseUnityActive = false; G.player.quantumCooldown = 0;
+  G.lockedDir = null; G.lockedDirTurns = 0; G.targeting = null; G.grid = createEmptyGrid();
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (G.terrainGrid[r][c]?.type === 'recycle') G.terrainGrid[r][c].timer = 3;
+  const firstIntent = def.intents[0];
+  G.enemy = {
+    ...def, hp: def.maxHp, armor: 0, poison: 0, phase: 1, phaseLocked: def.isBoss,
+    intentIdx: 0, countdown: firstIntent.steps,
+    filterMode: def.bossType === 'mirror' ? 'high_filter' : null, mirrorLastHit: 0,
+    rotateTimer: 4, pendingTarget: null
+  };
+  G.carryTiles.forEach(val => spawnTile(val, { skipSpecial: true }));
+  const needed = Math.max(2, 4 - G.carryTiles.length);
+  for (let i = 0; i < needed; i++) spawnTile(null);
+  updateEnemyPendingTarget();
+  logMsg(`遭遇 <span class="text-rose-400 font-bold">${def.name}</span>！${G.carryTiles.length ? `已继承 [${G.carryTiles.join(', ')}]。` : '战斗开始！'}`);
+  renderAll();
+}
+
+function getEmptyCells() {
+  const list = [];
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (!G.grid[r][c]) list.push({ r, c });
+  return list;
+}
+
+function spawnTile(customVal = null, opts = {}) {
+  const empty = getEmptyCells(); if (empty.length === 0) return null;
+  const { r, c } = empty[Math.floor(Math.random() * empty.length)];
+  const fourChance = Math.min(0.65, 0.16 + G.highSpawnBonus);
+  const val = customVal !== null ? customVal : (Math.random() < fourChance ? 4 : 2);
+  let isAegis = !!opts.isAegis, isPrism = !!opts.isPrism, isFlask = !!opts.isFlask, flaskTurns = opts.flaskTurns || 0;
+  if (!G.tutorialMode && !opts.skipSpecial && customVal === null && !opts.isHolo && !opts.isBomb && !opts.isStone) {
+    const specChance = Math.min(0.45, 0.22 + G.highSpawnBonus * 0.5);
+    if (Math.random() < specChance) {
+      if (G.charKey === 'barton') isAegis = true;
+      else if (G.charKey === 'vera') isPrism = true;
+      else if (G.charKey === 'solen') { isFlask = true; flaskTurns = 3; }
+    }
+  }
+  const tile = makeTile(isFlask && customVal === null ? 4 : val, { ...opts, isAegis, isPrism, isFlask, flaskTurns });
+  G.grid[r][c] = tile; return { r, c, tile };
+}
+
+function updateEnemyPendingTarget() {
+  if (!G || !G.enemy) return;
+  const E = G.enemy;
+  if (E.countdown !== 1) { E.pendingTarget = null; return; }
+  const intent = E.intents[E.intentIdx];
+  if (!intent || !intent.targetKind) { E.pendingTarget = null; return; }
+  if (E.pendingTarget) {
+    const { r, c, kind } = E.pendingTarget; const cellT = G.grid[r][c];
+    if (kind === 'freeze' && cellT && cellT.frozen === 0 && !cellT.isStone) return;
+    if ((kind === 'bomb' || kind === 'stone') && !cellT) return;
+  }
+  if (intent.targetKind === 'freeze') {
+    const cands = [];
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (G.grid[r][c] && G.grid[r][c].frozen === 0 && !G.grid[r][c].isStone) cands.push({ r, c });
+    E.pendingTarget = cands.length ? { ...cands[Math.floor(Math.random()*cands.length)], kind: 'freeze', label: '❄️ 冻结预警' } : null;
+  } else {
+    const empty = getEmptyCells();
+    E.pendingTarget = empty.length ? { ...empty[Math.floor(Math.random()*empty.length)], kind: intent.targetKind, label: intent.targetKind === 'bomb' ? '💣 投弹预警' : '🪨 落石预警' } : null;
+  }
+}
+
+/* ==================== CORE SLIDE & COMBAT ENGINE ==================== */
+function canTilesMerge(a, b) {
+  if (!a || !b || a.frozen > 0 || b.frozen > 0 || a.isStone || b.isStone || (a.isBomb && b.isBomb)) return false;
+  if (a.isPrism && !b.isBomb && b.val > 0 && b.val <= 32) return true;
+  if (b.isPrism && !a.isBomb && a.val > 0 && a.val <= 32) return true;
+  return a.val === b.val;
+}
+function canTilesAnnihilate(a, b) {
+  if (!a || !b || a.frozen > 0 || b.frozen > 0 || a.isStone || b.isStone || a.isBomb || b.isBomb) return false;
+  return (a.val < 0 && b.val === -a.val) || (b.val < 0 && a.val === -b.val);
+}
+function resolveMergedValue(a, b) {
+  if (a.isPrism && b.isPrism) return 4;
+  if (a.isPrism) return b.val * 2;
+  if (b.isPrism) return a.val * 2;
+  return a.val * 2;
+}
+
+function handleMove(dir) {
+  if (!G || G.over || hitstopLock) return;
+  if (G.targeting) { cancelTargeting(); return; }
+  if (['modal-char','modal-reward','modal-event','modal-shop','modal-end','modal-guide'].some(id => !document.getElementById(id).classList.contains('hidden'))) return;
+  if (G.tutorialMode && G.tutAllowedDirs && !G.tutAllowedDirs.includes(dir)) {
+    SoundFX.click(); return;
+  }
+  if (G.lockedDir === dir) {
+    SoundFX.iceCrack(); shakeScreen(false);
+    logMsg(`<span class="text-rose-400 font-bold">🔒 该方向已被封锁（剩 ${G.lockedDirTurns} 步）！</span>`);
+    return;
+  }
+
+  const axis = (dir === 'left' || dir === 'right') ? 'H' : 'V';
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (G.grid[r][c]) { G.grid[r][c].isNew = false; G.grid[r][c].justMerged = false; }
+
+  const coord = (line, pos) => dir === 'left' ? { r: line, c: pos } : dir === 'right' ? { r: line, c: 3 - pos } : dir === 'up' ? { r: pos, c: line } : { r: 3 - pos, c: line };
+  let moved = false, merges = [], annihilations = [], iceCracks = [], supernovas = [];
+  const newGrid = createEmptyGrid();
+
+  for (let line = 0; line < 4; line++) {
+    const frozenPositions = [];
+    for (let p = 0; p < 4; p++) {
+      const { r, c } = coord(line, p); const t = G.grid[r][c];
+      if (t && t.frozen > 0) { frozenPositions.push(p); newGrid[r][c] = t; }
+    }
+    const bounds = [-1, ...frozenPositions, 4];
+    for (let b = 0; b < bounds.length - 1; b++) {
+      const segStart = bounds[b] + 1, segEnd = bounds[b + 1] - 1;
+      if (segStart > segEnd) continue;
+      const items = [];
+      for (let p = segStart; p <= segEnd; p++) { const { r, c } = coord(line, p); if (G.grid[r][c]) items.push({ tile: G.grid[r][c], origPos: p }); }
+      const wallPos = bounds[b], hitWall = (wallPos >= 0 && items.length > 0);
+      let writePos = segStart, i = 0; const placedInSeg = [];
+
+      while (i < items.length) {
+        const cur = items[i], next = items[i + 1];
+        if (next && canTilesMerge(cur.tile, next.tile)) {
+          const dest = coord(line, writePos);
+          const dist = Math.max(Math.abs(cur.origPos - writePos), Math.abs(next.origPos - writePos));
+          const mergedVal = resolveMergedValue(cur.tile, next.tile);
+          const hasFlask = cur.tile.isFlask || next.tile.isFlask;
+          const nt = makeTile(mergedVal, { isFlask: hasFlask, flaskTurns: hasFlask ? 3 : 0, noAnim: true });
+          nt.id = cur.tile.id; nt.justMerged = true;
+          newGrid[dest.r][dest.c] = nt; placedInSeg.push({ pos: writePos, tile: nt, mergeIdx: merges.length });
+          moved = true;
+          merges.push({ val: mergedVal, r: dest.r, c: dest.c, dist, critUsed: cur.tile.crit || next.tile.crit, bombDefused: cur.tile.isBomb || next.tile.isBomb, hasAegis: cur.tile.isAegis || next.tile.isAegis, hasFlask, warpCrit: false });
+          if (Math.abs(mergedVal) >= G.supernovaThreshold) supernovas.push({ r: dest.r, c: dest.c });
+          writePos++; i += 2;
+        } else if (next && canTilesAnnihilate(cur.tile, next.tile)) {
+          const dest = coord(line, writePos); moved = true;
+          annihilations.push({ absVal: Math.abs(cur.tile.val), r: dest.r, c: dest.c }); i += 2;
+        } else {
+          const dest = coord(line, writePos); if (writePos !== cur.origPos) moved = true;
+          newGrid[dest.r][dest.c] = cur.tile; placedInSeg.push({ pos: writePos, tile: cur.tile, mergeIdx: -1 });
+          writePos++; i += 1;
+        }
+      }
+
+      if (hasRelic('spatial_warper') && frozenPositions.length === 0 && placedInSeg.length >= 3) {
+        const fE = placedInSeg[0], lE = placedInSeg[placedInSeg.length - 1];
+        if (fE.mergeIdx === -1 && lE.mergeIdx === -1 && canTilesMerge(fE.tile, lE.tile)) {
+          const dest = coord(line, 0), farCoord = coord(line, lE.pos);
+          const mergedVal = resolveMergedValue(fE.tile, lE.tile);
+          const hasFlask = fE.tile.isFlask || lE.tile.isFlask;
+          const wt = makeTile(mergedVal, { isFlask: hasFlask, flaskTurns: hasFlask ? 3 : 0, noAnim: true });
+          wt.id = lE.tile.id; wt.justMerged = true;
+          newGrid[dest.r][dest.c] = wt; newGrid[farCoord.r][farCoord.c] = null; moved = true;
+          merges.push({ val: mergedVal, r: dest.r, c: dest.c, dist: 3, critUsed: fE.tile.crit || lE.tile.crit, bombDefused: fE.tile.isBomb || lE.tile.isBomb, hasAegis: fE.tile.isAegis || lE.tile.isAegis, hasFlask, warpCrit: true });
+          if (Math.abs(mergedVal) >= G.supernovaThreshold) supernovas.push({ r: dest.r, c: dest.c });
+        }
+      }
+      if (hitWall) { const wc = coord(line, wallPos); if (newGrid[wc.r][wc.c]?.frozen > 0) iceCracks.push({ r: wc.r, c: wc.c }); }
+    }
+  }
+
+  if (!moved && merges.length === 0 && annihilations.length === 0) { if (iceCracks.length > 0) moved = true; else return; }
+  G.grid = newGrid; G.turn++; SoundFX.slide(); triggerBoardWave(dir, axis);
+
+  const crackedSet = new Set();
+  const crackIceAt = (r, c) => {
+    const k = `${r},${c}`; if (crackedSet.has(k)) return;
+    const t = G.grid[r][c]; if (!t || t.frozen <= 0) return;
+    crackedSet.add(k); t.iceHp -= 1; const pos = getCellScreenCenter(r, c);
+    if (t.iceHp <= 0) { t.frozen = 0; t.iceHp = 0; SoundFX.iceShatter(); FXCanvas.burst(pos.x, pos.y, '#bae6fd', 18, 5.5, 4); spawnFloatText(pos.x, pos.y, '❄️ 破冰!', '#bae6fd', '15px'); }
+    else { SoundFX.iceCrack(); FXCanvas.burst(pos.x, pos.y, '#7AA2F7', 8, 3.5, 3); spawnFloatText(pos.x, pos.y, '冰裂!', '#93c5fd', '13px'); }
+  };
+  iceCracks.forEach(ic => crackIceAt(ic.r, ic.c));
+  merges.forEach(m => [[0,1],[0,-1],[1,0],[-1,0]].forEach(([dr,dc]) => { const nr=m.r+dr,nc=m.c+dc; if(nr>=0&&nr<4&&nc>=0&&nc<4) crackIceAt(nr,nc); }));
+
+  const logParts = [];
+  annihilations.forEach(an => {
+    const pos = getCellScreenCenter(an.r, an.c); SoundFX.annihilate(); FXCanvas.burst(pos.x, pos.y, '#A855F7', 26, 6.5, 4.5); shakeScreen(true);
+    dealDamageToEnemy(an.absVal * 4, true, '物质湮灭'); onTileDestroyed(2, an.absVal);
+    logParts.push(`<span class="text-purple-400 font-bold">物质湮灭 ${an.absVal * 4} 真伤</span>`);
+  });
+
+  const isAlternating = (G.player.lastAxis !== null && G.player.lastAxis !== axis);
+  let grantQuantumExtraTurn = false;
+
+  if (merges.length > 0) {
+    const n = merges.length, obstacleCount = countObstacles();
+    const comboMult = hasRelic('combo_metronome') ? Math.pow(1.5, n - 1) : (1 + 0.2 * (n - 1));
+    let addMult = 1 + (G.player.supernovaStacks * 0.15);
+    if (hasRelic('absolute_zero_core') && obstacleCount > 0) addMult += obstacleCount * (axis === 'H' ? 0.25 : 0.50);
+    let indMult = 1; if (hasRelic('cross_clash') && isAlternating) indMult *= 2;
+    let totalDmgOut = 0, totalShdOut = 0;
+    const useUnity = G.player.phaseUnityActive; if (useUnity) G.player.phaseUnityActive = false;
+
+    merges.forEach((m, idx) => {
+      SoundFX.merge(m.val, idx); const pos = getCellScreenCenter(m.r, m.c);
+      FXCanvas.burst(pos.x, pos.y, m.critUsed ? '#FACC15' : (axis === 'H' ? '#FF4D4F' : '#00E5FF'), 12, 4.2, 3.2);
+      let unit = Math.abs(m.val) + G.player.detachmentBonus;
+      if (G.terrainGrid[m.r][m.c]?.type === 'amp') { unit *= 1.4; spawnFloatText(pos.x, pos.y + 12, '增幅格 +40%', '#FACC15', '11px'); }
+      if (G.enemy.bossType === 'overlord' && G.enemy.phase === 2 && (m.r === 1 || m.r === 2) && (m.c === 1 || m.c === 2)) unit *= 1.3;
+      if (G.charKey === 'barton' && m.dist >= 3) { unit *= 1.4; spawnFloatText(pos.x, pos.y - 12, '重锤 +40%!', '#FACC15', '13px'); }
+      if (m.warpCrit) { unit *= 1.5; spawnFloatText(pos.x, pos.y - 18, '折跃 1.5×!', '#c084fc', '14px'); }
+      if (m.critUsed) { unit *= 2; spawnFloatText(pos.x, pos.y - 24, '2× 暴击!', '#FACC15', '15px'); }
+      const scaled = unit * comboMult * addMult * indMult;
+      if (useUnity) { totalDmgOut += scaled; totalShdOut += scaled; }
+      else if (m.hasAegis) { totalDmgOut += scaled * 0.7; totalShdOut += scaled * 0.7; }
+      else if (axis === 'H') totalDmgOut += scaled;
+      else totalShdOut += scaled;
+      if (m.bombDefused) { SoundFX.bombDefuse(); dealDamageToEnemy(32, true, '拆弹真伤'); logParts.push(`<span class="text-emerald-400 font-bold">拆弹反伤32</span>`); }
+      if (m.hasFlask && G.enemy.hp > 0) { G.enemy.poison += Math.abs(m.val); spawnFloatText(pos.x, pos.y - 14, `☠️ 中毒 +${Math.abs(m.val)}`, '#4ADE80', '14px'); }
+    });
+
+    let finalDmg = Math.round(totalDmgOut), finalShd = Math.round(totalShdOut);
+    if (axis === 'H' && G.charKey === 'barton' && G.player.bartonCarryShield > 0) {
+      finalDmg += Math.round(G.player.bartonCarryShield * 0.5); G.player.bartonCarryShield = 0;
+    }
+    if (finalDmg > 0) { SoundFX.attack(finalDmg >= 30); if (finalDmg >= 28) shakeScreen(false); dealDamageToEnemy(finalDmg, false, n > 1 ? `${n}连携` : ''); logParts.push(`<span class="text-rose-400 font-bold">攻击 -${finalDmg}</span>`); }
+    if (finalShd > 0) { SoundFX.shield(); gainShield(finalShd); logParts.push(`<span class="text-cyan-400 font-bold">护盾 +${finalShd}</span>`); }
+    if (n >= 2) { const br = document.getElementById('board-shell').getBoundingClientRect(); spawnFloatText(br.left + br.width/2, br.top + 28, `${n} 连携 ×${comboMult.toFixed(2)}!`, axis==='H'?'#ff6b81':'#5eead4', '18px'); }
+    if (G.charKey === 'vera' && isAlternating) {
+      spawnTile(2, { isHolo: true, holoTurns: 2, skipSpecial: true }); G.player.veraAltCount++;
+      if (G.player.veraAltCount >= 3) { G.player.veraAltCount = 0; G.enemy.countdown += 1; logParts.push(`<span class="text-cyan-300 font-bold">相位延缓+1步</span>`); }
+    }
+    if (hasRelic('overload_scavenger') && getEmptyCells().length <= 3 && G.enemy.hp > 0) {
+      dealDamageToEnemy(18, false, '清道夫飞弹');
+      const twos = []; for (let r=0;r<4;r++) for (let c=0;c<4;c++) if (G.grid[r][c]?.val===2 && G.grid[r][c].frozen===0) twos.push({r,c});
+      if (twos.length) { const pk = twos[Math.floor(Math.random()*twos.length)]; G.grid[pk.r][pk.c]=null; onTileDestroyed(1,2); }
+    }
+    if (hasRelic('quantum_entanglement') && n >= 3 && G.player.quantumCooldown <= 0 && G.enemy.hp > 0) { grantQuantumExtraTurn = true; G.player.quantumCooldown = 3; logParts.push(`<span class="text-purple-300 font-black">⚛️ 量子追加步！</span>`); }
+  }
+
+  G.player.lastAxis = axis;
+  if (G.player.quantumCooldown > 0 && !grantQuantumExtraTurn) G.player.quantumCooldown--;
+  if (supernovas.length > 0 && G.enemy.hp > 0) supernovas.forEach(sn => triggerSupernova(sn.r, sn.c, axis));
+
+  if (checkEnemyDefeat()) { logMsg(logParts.join(' · ')); renderAll(); return; }
+  if (grantQuantumExtraTurn) { spawnTile(null); updateEnemyPendingTarget(); logMsg(logParts.join(' · ')); renderAll(); return; }
+
+  tickTileTimersAndTerrain();
+  if (!G.tutorialMode) spawnTile(null); else spawnTile(2, { skipSpecial: true });
+  if (G.lockedDirTurns > 0) { G.lockedDirTurns--; if (G.lockedDirTurns <= 0) G.lockedDir = null; }
+  G.enemy.countdown -= 1;
+  if (G.enemy.bossType === 'overlord' && G.enemy.phase === 2) { G.enemy.rotateTimer -= 1; if (G.enemy.rotateTimer <= 0) { G.enemy.rotateTimer = 4; rotateBoard90Clockwise(); } }
+  if (G.enemy.countdown <= 0) executeEnemyTurn();
+  updateEnemyPendingTarget();
+  if (!G.over && G.enemy.hp > 0) checkDeadlockAndOverload();
+  if (G.tutorialMode && G.enemy.hp > 0) advanceTutorialStep();
+  if (logParts.length > 0) logMsg(logParts.join(' · '));
+  renderAll();
+}
+
+function triggerSupernova(r, c, axis) {
+  G.totalSupernovas++; SoundFX.supernova(); shakeScreen(true);
+  hitstopLock = true; setTimeout(() => { hitstopLock = false; }, 80);
+  const flash = document.getElementById('supernova-flash'); flash.classList.remove('active'); void flash.offsetWidth; flash.classList.add('active');
+  const pos = getCellScreenCenter(r, c);
+  const ring = document.createElement('div'); ring.className = 'nova-ring'; ring.style.left = `${pos.x}px`; ring.style.top = `${pos.y}px`;
+  document.body.appendChild(ring); setTimeout(() => ring.remove(), 700);
+  FXCanvas.burst(pos.x, pos.y, '#FACC15', 46, 9, 5.5);
+  spawnFloatText(pos.x, pos.y - 22, `☀️ ${G.supernovaThreshold} 奇点超新星!`, '#fef08a', '22px');
+  const novaOut = Math.round(G.supernovaThreshold * G.supernovaMult * (1 + G.player.supernovaStacks * 0.15));
+  if (axis === 'H') dealDamageToEnemy(novaOut, false, '超新星'); else gainShield(novaOut);
+  for (let rr=0;rr<4;rr++) for (let cc=0;cc<4;cc++) {
+    const t = G.grid[rr][cc]; if (!t) continue;
+    if (t.frozen > 0) { t.frozen = 0; t.iceHp = 0; }
+    if (t.isBomb || t.isStone) { G.grid[rr][cc] = null; onTileDestroyed(1, t.val); }
+  }
+  const c16 = makeTile(16, { crit: true, noAnim: true }); c16.justMerged = true; G.grid[r][c] = c16;
+  G.player.supernovaStacks += 1;
+}
+
+function dealDamageToEnemy(amount, isTrue = false, label = '') {
+  if (!G.enemy || G.enemy.hp <= 0 || amount <= 0) return;
+  let dmg = Math.round(amount);
+  if (!isTrue && G.enemy.bossType === 'mirror') {
+    if (G.enemy.filterMode === 'high_filter' && dmg > 36) { dmg = 36; label = (label ? label + '·' : '') + '限伤36'; }
+    else if (G.enemy.filterMode === 'low_filter' && dmg < 16) {
+      const eR = document.getElementById('enemy-avatar-wrap').getBoundingClientRect();
+      spawnFloatText(eR.left + 28, eR.top + 8, '低频免疫 (<16)!', '#c084fc', '13px'); return;
+    }
+    G.enemy.mirrorLastHit = Math.max(G.enemy.mirrorLastHit, dmg);
+  }
+  let absorbed = 0;
+  if (!isTrue && G.enemy.armor > 0) { absorbed = Math.min(G.enemy.armor, dmg); G.enemy.armor -= absorbed; dmg -= absorbed; }
+  const lockHp = Math.floor(G.enemy.maxHp * 0.5); let trigP2 = false;
+  if (G.enemy.phaseLocked && G.enemy.phase === 1 && (G.enemy.hp - dmg) <= lockHp) {
+    dmg = Math.max(0, G.enemy.hp - lockHp); G.enemy.hp = lockHp; G.enemy.phase = 2; G.enemy.phaseLocked = false; G.enemy.poison = 0; trigP2 = true;
+  } else G.enemy.hp = Math.max(0, G.enemy.hp - dmg);
+  G.totalDamageDealt += (dmg + absorbed);
+  const svgEl = document.getElementById('enemy-svg'); svgEl.classList.remove('enemy-hit'); void svgEl.offsetWidth; svgEl.classList.add('enemy-hit');
+  const eR = document.getElementById('enemy-avatar-wrap').getBoundingClientRect();
+  spawnFloatText(eR.left + eR.width/2, eR.top + 10, `${label ? label + ' ' : ''}-${dmg + absorbed}${isTrue ? ' 真伤' : ''}`, isTrue ? '#A855F7' : '#FF4D4F', dmg >= 40 ? '20px' : '15px');
+  if (trigP2) {
+    SoundFX.annihilate(); shakeScreen(true);
+    if (G.enemy.bossType === 'mirror') G.enemy.armor += 30;
+    else if (G.enemy.bossType === 'overlord') {
+      G.enemy.armor += 45; G.enemy.rotateTimer = 4;
+      [[1,1],[1,2],[2,1],[2,2]].forEach(([gr,gc]) => { if (!G.terrainGrid[gr][gc]) G.terrainGrid[gr][gc] = { type: 'gravity', timer: 0 }; });
+    }
+  }
+}
+
+function gainShield(amount) {
+  if (amount <= 0) return; G.player.shield += Math.round(amount);
+  const sR = document.getElementById('player-shield-pill').getBoundingClientRect();
+  spawnFloatText(sR.left + sR.width/2, sR.top - 6, `+${Math.round(amount)} 盾`, '#00E5FF', '16px');
+}
+
+function takePlayerDamage(amount, pierceRatio = 0, sourceLabel = '') {
+  if (amount <= 0) return;
+  const pierceDmg = Math.floor(amount * pierceRatio), normalDmg = amount - pierceDmg;
+  const blocked = Math.min(G.player.shield, normalDmg); G.player.shield -= blocked;
+  const hpLoss = (normalDmg - blocked) + pierceDmg;
+  if (hpLoss > 0) { G.player.hp = Math.max(0, G.player.hp - hpLoss); shakeScreen(hpLoss >= 18); }
+  const pR = document.getElementById('player-avatar').getBoundingClientRect();
+  spawnFloatText(pR.left + 24, pR.top - 6, hpLoss > 0 ? `${sourceLabel} -${hpLoss} HP` : `格挡 ${blocked}!`, hpLoss > 0 ? '#FF4D4F' : '#00E5FF', '16px');
+  if (G.player.hp <= 0) triggerEndGame(false);
+}
+
+function onTileDestroyed(count = 1, destroyedVal = 2) {
+  if (count <= 0) return;
+  if (G.charKey === 'solen') { G.player.hp = Math.min(G.player.maxHp, G.player.hp + 2*count); G.player.solenCharge = Math.min(10, G.player.solenCharge + count); }
+  if (hasRelic('blade_detachment')) G.player.detachmentBonus += 4 * count;
+  if (hasRelic('phoenix_ash') && Math.abs(destroyedVal) >= 4) spawnTile(Math.max(2, Math.floor(Math.abs(destroyedVal)/4)), { crit: true, skipSpecial: true });
+}
+
+function tickTileTimersAndTerrain() {
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+    const ter = G.terrainGrid[r][c];
+    if (ter?.type === 'recycle') { ter.timer--; if (ter.timer <= 0) { ter.timer = 3; if (G.grid[r][c]?.val === 2 && G.grid[r][c].frozen === 0) { G.grid[r][c] = null; onTileDestroyed(1, 2); } } }
+    const t = G.grid[r][c]; if (!t) continue;
+    if (t.isHolo) { t.holoTurns--; if (t.holoTurns <= 0) { G.grid[r][c] = null; continue; } }
+    if (t.frozen > 0) { t.frozen--; if (t.frozen <= 0) { t.frozen = 0; t.iceHp = 0; } }
+    if (t.isFlask) {
+      t.flaskTurns--;
+      if (t.flaskTurns <= 0) {
+        const dmg = Math.round(Math.abs(t.val) * 2.5); G.grid[r][c] = null; SoundFX.bombExplode();
+        dealDamageToEnemy(dmg, false, '药瓶自爆'); onTileDestroyed(1, t.val);
+        [[0,1],[0,-1],[1,0],[-1,0]].forEach(([dr,dc]) => { const nr=r+dr,nc=c+dc; const nb=G.grid[nr]?.[nc]; if(nb){ if(nb.frozen>0){nb.frozen=0;nb.iceHp=0;} if(nb.isStone||nb.isBomb||nb.val===2){G.grid[nr][nc]=null;onTileDestroyed(1,nb.val);} } });
+      }
+    }
+    if (t.isBomb) {
+      t.bombTurns--;
+      if (t.bombTurns <= 0) { G.grid[r][c] = makeTile(0, { isStone: true }); SoundFX.bombExplode(); takePlayerDamage(24, 1.0, '炸弹'); onTileDestroyed(1, 4); }
+    }
+  }
+}
+
+function rotateBoard90Clockwise() {
+  const rot = createEmptyGrid(), rotT = Array.from({ length: 4 }, () => Array(4).fill(null));
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { rot[c][3 - r] = G.grid[r][c]; rotT[c][3 - r] = G.terrainGrid[r][c]; }
+  G.grid = rot; G.terrainGrid = rotT; SoundFX.rotate();
+  const s = document.getElementById('board-shell'); s.classList.remove('rotate-pulse'); void s.offsetWidth; s.classList.add('rotate-pulse');
+}
+
+function countObstacles() {
+  let cnt = 0; for (let r=0;r<4;r++) for (let c=0;c<4;c++) { const t=G.grid[r][c]; if(t && (t.frozen>0||t.isBomb||t.isStone)) cnt++; } return cnt;
+}
+
+function executeEnemyTurn() {
+  if (G.over || G.enemy.hp <= 0) return;
+  if (G.enemy.poison > 0) { const pD = G.enemy.poison; G.enemy.poison = Math.floor(G.enemy.poison*0.5); dealDamageToEnemy(pD, true, '剧毒'); if (checkEnemyDefeat()) return; }
+  const intent = G.enemy.intents[G.enemy.intentIdx]; SoundFX.enemyHit();
+  let atkDmg = intent.dmg || 0, pierce = 0;
+  if (G.enemy.bossType === 'overlord' && G.enemy.phase === 2) { if (G.enemy.intentIdx % 2 === 1) { atkDmg = 26; pierce = 0.5; } else atkDmg = 34; }
+  if (atkDmg > 0) takePlayerDamage(atkDmg, pierce, intent.label);
+  if (!G.over && G.enemy.bossType === 'mirror' && G.enemy.phase === 2 && G.enemy.mirrorLastHit > 0) {
+    const md = Math.min(35, Math.round(G.enemy.mirrorLastHit * 0.35)); G.enemy.mirrorLastHit = 0; if (md > 0) takePlayerDamage(md, 0, '镜面反制');
+  }
+  if (G.over) return;
+  const leftover = G.player.shield;
+  if (leftover > 0 && hasRelic('equivalent_scale') && G.enemy.hp > 0) dealDamageToEnemy(leftover, true, '天平盾反');
+  if (G.charKey === 'barton') { const kept = Math.min(leftover, 15); G.player.shield = kept; G.player.bartonCarryShield = kept; } else G.player.shield = 0;
+  if (checkEnemyDefeat()) return;
+
+  if (intent.type === 'attack_freeze') {
+    let tg = G.enemy.pendingTarget;
+    if (tg && G.grid[tg.r][tg.c] && G.grid[tg.r][tg.c].frozen === 0) { G.grid[tg.r][tg.c].frozen = intent.freezeTurns; G.grid[tg.r][tg.c].iceHp = 2; SoundFX.iceCrack(); }
+  } else if (intent.type === 'attack_bomb') {
+    let tg = G.enemy.pendingTarget; if (!tg || G.grid[tg.r][tg.c]) { const em = getEmptyCells(); tg = em.length ? em[Math.floor(Math.random()*em.length)] : null; }
+    if (tg) G.grid[tg.r][tg.c] = makeTile(4, { isBomb: true, bombTurns: intent.bombTurns });
+  } else if (intent.type === 'mirror_cycle') {
+    G.enemy.filterMode = G.enemy.filterMode === 'high_filter' ? 'low_filter' : 'high_filter';
+  } else if (intent.type === 'gravity_lock') {
+    const ds = ['left','right','up','down']; G.lockedDir = ds[Math.floor(Math.random()*ds.length)]; G.lockedDirTurns = 2;
+  } else if (intent.type === 'gravity_stone') {
+    let tg = G.enemy.pendingTarget; if (!tg || G.grid[tg.r][tg.c]) { const em = getEmptyCells(); tg = em.length ? em[Math.floor(Math.random()*em.length)] : null; }
+    if (tg) G.grid[tg.r][tg.c] = makeTile(0, { isStone: true });
+  }
+  G.enemy.pendingTarget = null;
+  G.enemy.intentIdx = (G.enemy.intentIdx + 1) % G.enemy.intents.length;
+  G.enemy.countdown = G.enemy.intents[G.enemy.intentIdx].steps;
+}
+
+function canMakeAnyMove() {
+  if (getEmptyCells().length > 0) return true;
+  for (let r=0;r<4;r++) for (let c=0;c<4;c++) {
+    const t = G.grid[r][c]; if (!t || t.frozen > 0) continue;
+    for (const d of [{dr:0,dc:1,n:'right'},{dr:1,dc:0,n:'down'},{dr:0,dc:-1,n:'left'},{dr:-1,dc:0,n:'up'}]) {
+      if (G.lockedDir === d.n) continue;
+      const nb = G.grid[r+d.dr]?.[c+d.dc]; if (!nb) continue;
+      if (nb.frozen > 0 || canTilesMerge(t, nb) || canTilesAnnihilate(t, nb)) return true;
+    }
+  }
+  return false;
+}
+
+function checkDeadlockAndOverload() {
+  if (canMakeAnyMove()) return;
+  let rem = 0; for (let r=0;r<4;r++) for (let c=0;c<4;c++) if (G.grid[r][c]?.isHolo) { G.grid[r][c] = null; rem++; }
+  if (rem > 0) return;
+  const cost = Math.round(G.player.maxHp * 0.25); G.player.hp = Math.max(0, G.player.hp - cost);
+  for (let r=0;r<4;r++) for (let c=0;c<4;c++) if (G.grid[r][c] && (G.grid[r][c].isStone || Math.abs(G.grid[r][c].val) <= 8)) G.grid[r][c] = null;
+  SoundFX.bombExplode(); shakeScreen(true);
+  if (G.player.hp <= 0) triggerEndGame(false);
+}
+
+function checkEnemyDefeat() {
+  if (G.enemy.hp > 0) return false;
+  SoundFX.victory();
+  if (G.tutorialMode) {
+    if (G.tutStage < 2) {
+      setTimeout(() => setupTutorialStage(G.tutStage + 1), 650);
+    } else {
+      setTutBubble(null, []);
+      document.getElementById('btn-skip-tut').classList.add('hidden');
+      setTimeout(() => {
+        openCharSelect();
+        logMsg(`<span class="text-amber-300 font-black">🎓 引导完成！现在请选择你的正式角色开启三幕征程！</span>`);
+      }, 900);
+    }
+    return true;
+  }
+  if (G.stageIdx >= RUN_STAGES.length - 1) { triggerEndGame(true); return true; }
+
+  const positives = [];
+  for (let r=0;r<4;r++) for (let c=0;c<4;c++) { const t=G.grid[r][c]; if(t && t.val>0 && !t.isBomb && !t.isHolo && !t.isStone) positives.push(t.val); }
+  positives.sort((a,b) => b - a);
+  G.carryTiles = positives.slice(0, 2).map(v => Math.max(4, Math.min(32, Math.floor(v / 2))));
+  const goldWon = G.enemy.goldReward || 45; G.gold += goldWon;
+  const sk = Object.keys(SCROLL_INFO); const bScr = sk[Math.floor(Math.random()*sk.length)]; G.scrolls[bScr] += 1;
+  const healAmt = Math.round(G.player.maxHp * 0.12); G.player.hp = Math.min(G.player.maxHp, G.player.hp + healAmt);
+  const shuffled = RELIC_POOL.filter(r => !G.relics.includes(r.id)).sort(() => Math.random() - 0.5).slice(0, 3);
+
+  document.getElementById('reward-title').textContent = `击败了 ${G.enemy.name}！`;
+  document.getElementById('reward-carry-info').innerHTML = `
+    <span class="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300 font-bold">💰 +${goldWon}G</span>
+    <span class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-cyan-300 font-semibold">继承: ${G.carryTiles.length ? G.carryTiles.join(' & ') : '无'}</span>
+    <span class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-purple-300 font-semibold">${SCROLL_INFO[bScr].icon} ${SCROLL_INFO[bScr].name} +1</span>
+    <span class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-emerald-300 font-semibold">休整 +${healAmt} HP</span>
+  `;
+  const gridEl = document.getElementById('reward-relic-grid'); gridEl.innerHTML = '';
+  shuffled.forEach(rel => {
+    const btn = document.createElement('button');
+    btn.className = 'game-btn text-left p-3.5 rounded-xl bg-slate-900/95 border border-slate-700 hover:border-amber-400 flex flex-col gap-2';
+    btn.innerHTML = `<div class="flex items-center justify-between"><span class="text-2xl">${rel.icon}</span><span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-bold">${rel.tag}</span></div><div class="font-black text-sm text-white">${rel.name}</div><div class="text-[11px] text-slate-300 flex-1">${rel.desc}</div><div class="w-full py-1 rounded-lg bg-amber-500/20 text-amber-300 text-center text-[11px] font-bold">获取并继续</div>`;
+    btn.onclick = () => { SoundFX.click(); G.relics.push(rel.id); document.getElementById('modal-reward').classList.add('hidden'); enterStage(G.stageIdx + 1); };
+    gridEl.appendChild(btn);
+  });
+  document.getElementById('modal-reward').classList.remove('hidden');
+  return true;
+}
+
+function openEventModal() {
+  renderAll();
+  const ev = {
+    title: '【静止的奇点钟】',
+    desc: '一座悬浮在矩阵裂隙中的金色日晷正在逆向旋转，表盘刻着 128 与 512 两个奇点刻度……',
+    choices: [
+      { label: '压缩奇点阈值 → 128', tag: '高频核爆', cls: 'text-amber-300 bg-amber-500/20 border-amber-400/40', detail: '超新星触发值永久降至 128（基础倍率 0.9×），极速连续引爆！', act: () => { G.supernovaThreshold = 128; G.supernovaMult = 0.9; } },
+      { label: '拓展阈值 → 512 + 满血', tag: '大数赌徒', cls: 'text-rose-300 bg-rose-500/20 border-rose-400/40', detail: '回复 100% 生命，超新星阈值升至 512，造成 3.0× 双倍毁灭伤！', act: () => { G.player.hp = G.player.maxHp; G.supernovaThreshold = 512; G.supernovaMult = 3.0; } },
+      { label: '拆走时停发条', tag: '稳健收益', cls: 'text-cyan-300 bg-cyan-500/20 border-cyan-400/40', detail: '获得 1 张「⏳ 时停沙漏」与 +45 金币。', act: () => { G.scrolls.hourglass += 1; G.gold += 45; SoundFX.coin(); } }
+    ]
+  };
+  document.getElementById('event-title').textContent = ev.title;
+  document.getElementById('event-desc').textContent = ev.desc;
+  const listEl = document.getElementById('event-choices'); listEl.innerHTML = '';
+  ev.choices.forEach(ch => {
+    const btn = document.createElement('button');
+    btn.className = 'game-btn w-full text-left p-3.5 rounded-xl bg-slate-900/95 border border-slate-700 hover:border-purple-400 flex flex-col gap-1';
+    btn.innerHTML = `<div class="flex items-center justify-between gap-2"><span class="font-black text-sm text-white">${ch.label}</span><span class="px-2 py-0.5 rounded border text-[10px] font-bold ${ch.cls}">${ch.tag}</span></div><div class="text-xs text-slate-300">${ch.detail}</div>`;
+    btn.onclick = () => { SoundFX.click(); ch.act(); document.getElementById('modal-event').classList.add('hidden'); enterStage(G.stageIdx + 1); };
+    listEl.appendChild(btn);
+  });
+  document.getElementById('modal-event').classList.remove('hidden');
+}
+
+function openShopModal() {
+  renderAll();
+  const avRel = RELIC_POOL.filter(r => !G.relics.includes(r.id)).sort(() => Math.random() - 0.5).slice(0, 2);
+  G.shopState = {
+    poolCost: 65, terrainCost: 75, pendingTerrainType: null,
+    relicOffers: avRel.map(r => ({ ...r, price: 110, sold: false })),
+    scrollOffers: ['hammer','swap','hourglass','phase_unity'].map(k => ({ key: k, ...SCROLL_INFO[k], sold: false }))
+  };
+  renderShopModal(); document.getElementById('modal-shop').classList.remove('hidden');
+}
+
+function renderShopModal() {
+  const S = G.shopState;
+  document.getElementById('shop-hp-pill').textContent = `❤️ ${G.player.hp}/${G.player.maxHp}`;
+  document.getElementById('shop-gold-pill').textContent = `💰 ${G.gold}G`;
+  document.getElementById('shop-services').innerHTML = `
+    <button onclick="buyPoolUpgrade()" ${G.gold<S.poolCost?'disabled':''} class="game-btn text-left p-2.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-400 flex flex-col gap-1"><div class="flex justify-between"><span class="font-bold text-xs text-cyan-300">🎛️ 刷出池校准</span><span class="font-mono-num text-xs font-black text-amber-300">${S.poolCost}G</span></div><div class="text-[10px] text-slate-400">永久 +15% 刷出「4」与特殊块</div></button>
+    <button onclick="buyHealService()" ${(G.gold<45||G.player.hp>=G.player.maxHp)?'disabled':''} class="game-btn text-left p-2.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-emerald-400 flex flex-col gap-1"><div class="flex justify-between"><span class="font-bold text-xs text-emerald-300">💉 纳米维修</span><span class="font-mono-num text-xs font-black text-amber-300">45G</span></div><div class="text-[10px] text-slate-400">回复 +25 HP</div></button>
+    <button onclick="buyTerrainToken('amp')" ${(G.gold<S.terrainCost||S.pendingTerrainType)?'disabled':''} class="game-btn text-left p-2.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-400 flex flex-col gap-1"><div class="flex justify-between"><span class="font-bold text-xs text-amber-300">🟨 嵌入「增幅格」</span><span class="font-mono-num text-xs font-black text-amber-300">${S.terrainCost}G</span></div><div class="text-[10px] text-slate-400">选1格合并产出 +40%</div></button>
+    <button onclick="buyTerrainToken('recycle')" ${(G.gold<S.terrainCost||S.pendingTerrainType)?'disabled':''} class="game-btn text-left p-2.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-emerald-400 flex flex-col gap-1"><div class="flex justify-between"><span class="font-bold text-xs text-emerald-300">🟩 嵌入「回收格」</span><span class="font-mono-num text-xs font-black text-amber-300">${S.terrainCost}G</span></div><div class="text-[10px] text-slate-400">每3步自动销毁其上的 2</div></button>
+  `;
+  const relEl = document.getElementById('shop-relics'); relEl.innerHTML = '';
+  S.relicOffers.forEach(item => {
+    const btn = document.createElement('button'); btn.disabled = item.sold || G.gold < item.price;
+    btn.className = 'game-btn text-left p-2.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-purple-400 flex flex-col gap-1';
+    btn.innerHTML = `<div class="flex justify-between"><span class="font-bold text-xs text-white">${item.icon} ${item.name}</span><span class="font-mono-num text-xs font-black text-amber-300">${item.sold?'已售':item.price+'G'}</span></div><div class="text-[10px] text-slate-400">${item.desc}</div>`;
+    btn.onclick = () => { if (item.sold || G.gold < item.price) return; G.gold -= item.price; item.sold = true; G.relics.push(item.id); SoundFX.coin(); renderShopModal(); renderAll(); };
+    relEl.appendChild(btn);
+  });
+  const scrEl = document.getElementById('shop-scrolls'); scrEl.innerHTML = '';
+  S.scrollOffers.forEach(item => {
+    const btn = document.createElement('button'); btn.disabled = item.sold || G.gold < item.price;
+    btn.className = 'game-btn p-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-cyan-400 flex flex-col items-center gap-0.5';
+    btn.innerHTML = `<span class="text-base">${item.icon}</span><span class="font-bold text-[11px] text-slate-100">${item.name}</span><span class="font-mono-num text-[10px] font-black text-amber-300">${item.sold?'已购':item.price+'G'}</span>`;
+    btn.onclick = () => { if (item.sold || G.gold < item.price) return; G.gold -= item.price; item.sold = true; G.scrolls[item.key]++; SoundFX.coin(); renderShopModal(); renderAll(); };
+    scrEl.appendChild(btn);
+  });
+  const st = document.getElementById('shop-terrain-status');
+  st.textContent = S.pendingTerrainType ? `👆 点击下方格子安装【${S.pendingTerrainType==='amp'?'增幅格':'回收格'}】` : '先在左侧购买改造权';
+  st.className = S.pendingTerrainType ? 'text-[10px] font-black text-amber-300 animate-pulse' : 'text-[10px] text-slate-400';
+  const mini = document.getElementById('shop-mini-board'); mini.innerHTML = '';
+  for (let r=0;r<4;r++) for (let c=0;c<4;c++) {
+    const ter = G.terrainGrid[r][c]; const cell = document.createElement('button');
+    cell.className = 'rounded-lg border flex flex-col items-center justify-center text-[10px] font-black '
+      + (ter?.type==='amp'?'bg-amber-500/25 border-amber-400 text-amber-200':ter?.type==='recycle'?'bg-emerald-500/25 border-emerald-400 text-emerald-200':'bg-slate-900 border-slate-800 text-slate-600')
+      + (S.pendingTerrainType?' ring-2 ring-amber-400/70 cursor-pointer':'');
+    cell.innerHTML = ter?.type==='amp'?'🟨<br>+40%':ter?.type==='recycle'?'♻️<br>清2':`${r+1},${c+1}`;
+    cell.onclick = () => { if (!S.pendingTerrainType) return; G.terrainGrid[r][c] = { type: S.pendingTerrainType, timer: S.pendingTerrainType==='recycle'?3:0 }; S.pendingTerrainType = null; SoundFX.shield(); renderShopModal(); renderBoard(); };
+    mini.appendChild(cell);
+  }
+}
+function buyPoolUpgrade() { const S=G.shopState; if(G.gold<S.poolCost)return; G.gold-=S.poolCost; S.poolCost+=25; G.highSpawnBonus+=0.15; SoundFX.coin(); renderShopModal(); renderAll(); }
+function buyHealService() { if(G.gold<45||G.player.hp>=G.player.maxHp)return; G.gold-=45; G.player.hp=Math.min(G.player.maxHp,G.player.hp+25); SoundFX.coin(); renderShopModal(); renderAll(); }
+function buyTerrainToken(t) { const S=G.shopState; if(G.gold<S.terrainCost||S.pendingTerrainType)return; G.gold-=S.terrainCost; S.terrainCost+=30; S.pendingTerrainType=t; SoundFX.coin(); renderShopModal(); }
+function leaveShopToBoss() { SoundFX.click(); document.getElementById('modal-shop').classList.add('hidden'); enterStage(G.stageIdx + 1); }
+
+function triggerEndGame(won) {
+  G.over = true; if (!won) SoundFX.defeat();
+  document.getElementById('end-icon').textContent = won ? '🏆' : '💀';
+  document.getElementById('end-title').textContent = won ? '征服奇点矩阵！' : '矩阵坍塌 · 挑战失败';
+  document.getElementById('end-desc').textContent = won ? `你操控「${G.charDef.name}」击败了终极 Boss「奇点主宰」！` : `在面对「${G.enemy.name}」时生命耗尽。`;
+  document.getElementById('end-stats').innerHTML = `<div><div class="text-slate-400 text-[10px]">总步数</div><div class="font-black font-mono-num text-base text-white">${G.turn}</div></div><div><div class="text-slate-400 text-[10px]">累计伤害</div><div class="font-black font-mono-num text-base text-rose-400">${G.totalDamageDealt}</div></div><div><div class="text-slate-400 text-[10px]">超新星次数</div><div class="font-black font-mono-num text-base text-amber-300">${G.totalSupernovas}</div></div>`;
+  document.getElementById('modal-end').classList.remove('hidden');
+}
+
+/* ==================== SCROLLS & TARGETING ==================== */
+function startTargeting(mode, msg) {
+  if (!G || G.over) return; SoundFX.click();
+  if (G.targeting?.mode === mode) { cancelTargeting(); return; }
+  G.targeting = { mode, firstCell: null };
+  document.getElementById('target-banner-msg').textContent = msg;
+  document.getElementById('target-banner').classList.remove('hidden'); renderAll();
+}
+function cancelTargeting() { if (!G) return; G.targeting = null; document.getElementById('target-banner').classList.add('hidden'); renderAll(); }
+function useScroll(type) {
+  if (!G || G.over || G.scrolls[type] <= 0) return;
+  if (type === 'hourglass') { SoundFX.shield(); G.scrolls.hourglass--; G.enemy.countdown += 2; updateEnemyPendingTarget(); cancelTargeting(); renderAll(); }
+  else if (type === 'phase_unity') { if (G.player.phaseUnityActive) return; SoundFX.shield(); G.scrolls.phase_unity--; G.player.phaseUnityActive = true; cancelTargeting(); renderAll(); }
+  else if (type === 'hammer') startTargeting('hammer', '🔨 点击任意方块/碎石销毁，或破冰');
+  else if (type === 'swap') startTargeting('swap', '🔄 依次点击任意 2 格互换位置');
+}
+function activateSolenSkill(sub) { if (!G || G.over || G.charKey !== 'solen' || G.player.solenCharge < 5) return; startTargeting(sub==='double'?'solen_double':'solen_neg', sub==='double'?'⚗️ 选择任意数字方块翻倍':'⚛️ 选择任意正数方块转为反物质'); }
+function activateCrucible() { if (!G || G.over || !hasRelic('alchemy_crucible')) return; startTargeting('crucible', '🔥 点击任意 ≥64 方块引爆（3倍伤害+清障）'); }
+
+function handleCellTargetClick(r, c) {
+  if (!G || !G.targeting) return;
+  const { mode, firstCell } = G.targeting, t = G.grid[r][c], pos = getCellScreenCenter(r, c);
+  if (mode === 'hammer') {
+    if (!t) return; G.scrolls.hammer--;
+    if (t.frozen > 0) { t.frozen = 0; t.iceHp = 0; SoundFX.iceShatter(); onTileDestroyed(1, 2); }
+    else { const ov = t.val || 2; G.grid[r][c] = null; SoundFX.attack(true); onTileDestroyed(1, ov); }
+    FXCanvas.burst(pos.x, pos.y, '#FF4D4F', 18, 5, 4); cancelTargeting();
+  } else if (mode === 'swap') {
+    if (!firstCell) { G.targeting.firstCell = { r, c }; SoundFX.click(); renderAll(); return; }
+    G.scrolls.swap--; const tmp = G.grid[firstCell.r][firstCell.c]; G.grid[firstCell.r][firstCell.c] = G.grid[r][c]; G.grid[r][c] = tmp;
+    SoundFX.shield(); cancelTargeting();
+  } else if (mode === 'solen_double') {
+    if (!t || t.isStone) return; G.player.solenCharge -= 5; t.val *= 2; t.justMerged = true; SoundFX.merge(t.val, 2);
+    if (Math.abs(t.val) >= G.supernovaThreshold) { triggerSupernova(r, c, 'H'); checkEnemyDefeat(); }
+    cancelTargeting();
+  } else if (mode === 'solen_neg') {
+    if (!t || t.isStone || t.val <= 0) return; G.player.solenCharge -= 5; t.val = -Math.abs(t.val); t.justMerged = true; SoundFX.annihilate(); cancelTargeting();
+  } else if (mode === 'crucible') {
+    if (!t || t.isStone || Math.abs(t.val) < 64) return;
+    const dmg = Math.abs(t.val) * 3, ov = t.val; G.grid[r][c] = null; SoundFX.bombExplode(); shakeScreen(true);
+    dealDamageToEnemy(dmg, false, '坩埚引爆'); onTileDestroyed(1, ov);
+    [[0,1],[0,-1],[1,0],[-1,0]].forEach(([dr,dc]) => { const nb = G.grid[r+dr]?.[c+dc]; if(nb){ if(nb.frozen>0){nb.frozen=0;nb.iceHp=0;} if(nb.isBomb||nb.isStone){G.grid[r+dr][c+dc]=null;onTileDestroyed(1,2);} } });
+    cancelTargeting(); checkEnemyDefeat();
+  }
+  renderAll();
+}
+
+/* ==================== RENDERING ==================== */
+function renderAll() {
+  if (!G || !G.enemy) return;
+  const E = G.enemy;
+  document.getElementById('stage-badge').textContent = G.tutorialMode ? E.badge : RUN_STAGES[G.stageIdx].badge;
+  document.getElementById('gold-badge').textContent = `💰 ${G.gold}G`;
+  document.getElementById('turn-badge').textContent = `步数 ${G.turn}`;
+  const auraEl = document.getElementById('aura-badge');
+  auraEl.classList.toggle('hidden', G.player.supernovaStacks <= 0);
+  if (G.player.supernovaStacks > 0) auraEl.textContent = `☀️ +${G.player.supernovaStacks * 15}%`;
+
+  document.getElementById('enemy-svg').innerHTML = SVGS[E.svgKey];
+  document.getElementById('enemy-name').textContent = E.name;
+  const hpPct = Math.max(0, (E.hp / E.maxHp) * 100);
+  document.getElementById('enemy-hp-bar').style.width = `${hpPct}%`;
+  document.getElementById('enemy-hp-trail').style.width = `${hpPct}%`;
+  document.getElementById('enemy-hp-text').textContent = `${E.hp} / ${E.maxHp}`;
+  document.getElementById('enemy-armor-badge').classList.toggle('hidden', E.armor <= 0);
+  if (E.armor > 0) document.getElementById('enemy-armor-badge').textContent = `🛡️ ${E.armor}`;
+  document.getElementById('enemy-poison-badge').classList.toggle('hidden', E.poison <= 0);
+  if (E.poison > 0) document.getElementById('enemy-poison-badge').textContent = `☠️ ${E.poison}`;
+
+  const mb = document.getElementById('enemy-mechanic-badge');
+  if (E.bossType === 'mirror') { mb.classList.remove('hidden'); mb.textContent = E.filterMode === 'high_filter' ? '🪞 高频滤波(限36)' : '🪞 低频滤波(免<16)'; }
+  else if (E.bossType === 'overlord' && E.phase === 2) { mb.classList.remove('hidden'); mb.textContent = `🌀 翻转: ${E.rotateTimer}步`; }
+  else mb.classList.add('hidden');
+
+  document.getElementById('boss-lock-line').classList.toggle('hidden', !(E.isBoss && E.phaseLocked));
+  document.getElementById('boss-phase-tag').classList.toggle('hidden', !(E.isBoss && E.phase >= 2));
+
+  const intent = E.intents[E.intentIdx];
+  let dAtk = intent.dmg || 0, dSub = intent.sub;
+  if (E.bossType === 'overlord' && E.phase === 2) { dAtk = E.intentIdx%2===1 ? 26 : 34; dSub = E.intentIdx%2===1 ? '穿透50%护盾' : '重力重击'; }
+  document.getElementById('intent-val').textContent = `${dAtk} 伤害`;
+  document.getElementById('intent-sub').textContent = dSub;
+  document.getElementById('enemy-warning-text').textContent = intent.warn;
+  document.getElementById('enemy-countdown').textContent = E.countdown;
+
+  document.getElementById('player-avatar').innerHTML = SVGS[G.charKey];
+  document.getElementById('player-name').textContent = G.charDef.name;
+  document.getElementById('player-hp-num').textContent = `${G.player.hp}/${G.player.maxHp}`;
+  document.getElementById('player-hp-bar').style.width = `${Math.max(0, (G.player.hp/G.player.maxHp)*100)}%`;
+  document.getElementById('player-shield-val').textContent = G.player.shield;
+
+  const pr = (E.bossType === 'overlord' && E.phase === 2 && E.intentIdx%2===1) ? 0.5 : 0;
+  const unblocked = Math.max(0, (dAtk - Math.floor(dAtk*pr)) - G.player.shield) + Math.floor(dAtk*pr);
+  const inc = document.getElementById('incoming-badge');
+  if (E.countdown === 1) {
+    inc.textContent = unblocked === 0 ? '✓ 安全抵挡' : `⚠ 预计受击 -${unblocked}`;
+    inc.className = 'px-1.5 py-0.5 rounded text-[9px] font-extrabold font-mono-num shrink-0 ' + (unblocked === 0 ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/50' : 'bg-rose-500/30 text-rose-200 border border-rose-400 animate-pulse');
+  } else {
+    inc.textContent = unblocked === 0 ? `下击${dAtk}·已挡` : `下击${dAtk}·缺${unblocked}盾`;
+    inc.className = 'px-1.5 py-0.5 rounded text-[9px] font-bold font-mono-num shrink-0 bg-slate-800/90 text-slate-300 border border-slate-700';
+  }
+  const kp = document.getElementById('barton-keep-pill');
+  kp.classList.toggle('hidden', !(G.charKey === 'barton' && G.player.bartonCarryShield > 0));
+  if (G.player.bartonCarryShield > 0) kp.textContent = `余盾+${Math.round(G.player.bartonCarryShield*0.5)}攻`;
+  document.getElementById('unity-buff-pill').classList.toggle('hidden', !G.player.phaseUnityActive);
+
+  renderPassiveBar(); renderRelics(); renderScrolls(); renderBoard();
+}
+
+function renderPassiveBar() {
+  const bar = document.getElementById('passive-bar');
+  if (G.charKey === 'barton') bar.innerHTML = `<span class="text-amber-300 font-bold shrink-0">🛡️ 重锤惯性</span><span class="text-slate-400 truncate">滑3格+40% · 熔铸盾块双效 · 留≤15余盾</span>`;
+  else if (G.charKey === 'vera') {
+    const pips = [0,1,2].map(i => `<span class="inline-block w-2 h-2 rounded-full ${i<G.player.veraAltCount?'bg-cyan-400':'bg-slate-700'}"></span>`).join('');
+    bar.innerHTML = `<div class="flex items-center gap-1"><span class="text-cyan-300 font-bold">💠 相位交替</span><div class="flex gap-1">${pips}</div></div><span class="text-slate-400">幻影≤32通配</span>`;
+  } else {
+    const rdy = G.player.solenCharge >= 5;
+    bar.innerHTML = `<span class="text-purple-300 font-bold">⚗️ 烧瓶 ${G.player.solenCharge}/5</span><div class="flex gap-1"><button onclick="activateSolenSkill('double')" ${rdy?'':'disabled'} class="game-btn px-1.5 py-0.5 rounded text-[10px] font-black ${rdy?'bg-amber-400 text-slate-950':'bg-slate-800 text-slate-500'}">翻倍</button><button onclick="activateSolenSkill('neg')" ${rdy?'':'disabled'} class="game-btn px-1.5 py-0.5 rounded text-[10px] font-black ${rdy?'bg-purple-400 text-slate-950':'bg-slate-800 text-slate-500'}">反物质</button></div>`;
+  }
+}
+
+function renderRelics() {
+  const wrap = document.getElementById('relic-list'); wrap.innerHTML = '';
+  wrap.appendChild(createRelicChip('⭐', G.charDef.passiveName, G.charDef.passiveDesc, 'border-cyan-400/40 bg-cyan-950/40'));
+  G.relics.forEach(id => {
+    const def = RELIC_POOL.find(r => r.id === id); if (!def) return;
+    const isC = id === 'alchemy_crucible';
+    const chip = createRelicChip(def.icon, def.name, def.desc, isC ? 'border-amber-400 bg-amber-500/25 cursor-pointer animate-pulse' : 'border-slate-600/60 bg-slate-800/85', isC ? '点' : '');
+    if (isC) chip.onclick = activateCrucible;
+    wrap.appendChild(chip);
+  });
+}
+
+function createRelicChip(icon, name, desc, cls, badge = '') {
+  const el = document.createElement('div');
+  el.className = `w-7 h-7 rounded-lg border flex items-center justify-center text-sm relative shrink-0 ${cls}`;
+  el.innerHTML = `${icon}${badge?`<span class="absolute -bottom-1 -right-1 px-1 rounded bg-slate-950 text-[8px] font-black text-amber-300 border border-amber-400/50">${badge}</span>`:''}`;
+  const showTip = () => {
+    const tip = document.getElementById('relic-tooltip');
+    tip.innerHTML = `<div class="font-bold text-amber-300 mb-0.5">${icon} ${name}</div><div class="text-slate-200">${desc}</div>`;
+    tip.style.display = 'block'; const r = el.getBoundingClientRect();
+    tip.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - 255))}px`;
+    tip.style.top = `${Math.max(8, r.top - tip.offsetHeight - 8)}px`;
+  };
+  el.addEventListener('mouseenter', showTip);
+  el.addEventListener('mouseleave', () => { document.getElementById('relic-tooltip').style.display = 'none'; });
+  return el;
+}
+
+function renderScrolls() {
+  Object.keys(SCROLL_INFO).forEach(k => {
+    const btn = document.getElementById(`scroll-${k}`);
+    document.getElementById(`cnt-${k}`).textContent = G.scrolls[k];
+    btn.disabled = G.scrolls[k] <= 0;
+    btn.classList.toggle('ring-2', G.targeting?.mode === k);
+    btn.classList.toggle('ring-amber-400', G.targeting?.mode === k);
+  });
+}
+
+function renderBoard() {
+  const shell = document.getElementById('board-shell'), gridBg = document.getElementById('grid-bg'), tileLayer = document.getElementById('tile-layer');
+  shell.classList.toggle('targeting-mode', !!G.targeting);
+  ['left','right','up','down'].forEach(d => {
+    const el = document.getElementById(`rail-${d}`); const lk = G.lockedDir === d;
+    el.classList.toggle('locked-dir', lk);
+    el.textContent = lk ? '🔒封锁' : (d==='left'?'← 攻击':d==='right'?'攻击 →':d==='up'?'↑ 纵向护盾 ↑':'↓ 纵向护盾 ↓');
+  });
+  if (gridBg.children.length === 0) {
+    for (let r=0;r<4;r++) for (let c=0;c<4;c++) { const cell = document.createElement('div'); cell.className = 'grid-cell'; cell.onclick = () => handleCellTargetClick(r, c); gridBg.appendChild(cell); }
+  }
+  const pending = G.enemy?.pendingTarget;
+  for (let i=0;i<16;i++) {
+    const cell = gridBg.children[i], r = Math.floor(i/4), c = i%4, ter = G.terrainGrid[r][c];
+    const isSel = G.targeting?.firstCell?.r===r && G.targeting?.firstCell?.c===c;
+    cell.className = 'grid-cell' + (ter?.type==='amp'?' terrain-amp':'') + (ter?.type==='recycle'?' terrain-recycle':'') + (ter?.type==='gravity'?' terrain-gravity':'') + (G.targeting?.mode==='swap'?' targetable':'') + (isSel?' selected-swap':'');
+    let h = '';
+    if (ter?.type==='amp') h += `<span class="terrain-label text-amber-300">+40%</span>`;
+    if (ter?.type==='recycle') h += `<span class="terrain-label text-emerald-300">♻${ter.timer}</span>`;
+    if (ter?.type==='gravity') h += `<span class="terrain-label text-purple-300">引力+30%</span>`;
+    if (pending && pending.r===r && pending.c===c) h += `<div class="cell-crosshair"><span>${pending.label}</span></div>`;
+    cell.innerHTML = h;
+  }
+
+  const gap = 8, cellSize = (tileLayer.clientWidth - gap * 3) / 4;
+  const exMap = new Map(); Array.from(tileLayer.children).forEach(el => exMap.set(Number(el.dataset.id), el));
+  const active = new Set();
+  for (let r=0;r<4;r++) for (let c=0;c<4;c++) {
+    const t = G.grid[r][c]; if (!t) continue; active.add(t.id);
+    let el = exMap.get(t.id);
+    if (!el) { el = document.createElement('div'); el.dataset.id = t.id; el.innerHTML = `<div class="tile-inner"></div>`; tileLayer.appendChild(el); }
+    const valCls = t.isStone ? '' : `val-${Math.min(512, Math.max(2, Math.abs(t.val)))}`;
+    const isTarg = G.targeting && (G.targeting.mode==='hammer'||G.targeting.mode==='swap'||(G.targeting.mode==='solen_double'&&!t.isStone)||(G.targeting.mode==='solen_neg'&&!t.isStone&&t.val>0)||(G.targeting.mode==='crucible'&&!t.isStone&&Math.abs(t.val)>=64));
+    el.className = `tile ${valCls}` + (t.isAegis?' is-aegis':'') + (t.isPrism?' is-prism':'') + (t.isFlask?' is-flask':'') + (t.isHolo?' is-holo':'') + (t.val<0?' is-antimatter':'') + (t.crit?' is-crit':'') + (t.isBomb?' is-bomb':'') + (t.isStone?' is-stone':'') + (t.isNew?' is-new':'') + (t.justMerged?' is-merged':'') + (isTarg?' targetable':'');
+    el.style.width = `${cellSize}px`; el.style.height = `${cellSize}px`;
+    el.style.transform = `translate(${c*(cellSize+gap)}px, ${r*(cellSize+gap)}px)`;
+    el.onclick = isTarg ? (e) => { e.stopPropagation(); handleCellTargetClick(r, c); } : null;
+    const lbl = t.isStone ? '🪨' : String(t.val);
+    const fs = Math.round(cellSize * (t.isStone ? 0.42 : lbl.length >= 4 ? 0.30 : lbl.length === 3 ? 0.36 : 0.44));
+    let b = '';
+    if (t.isAegis) b += `<span class="tile-badge top-1 left-1 bg-amber-400 text-slate-950">盾刃</span>`;
+    if (t.isPrism) b += `<span class="tile-badge top-1 left-1 bg-cyan-950/90 text-cyan-200 border border-cyan-300/60">幻影</span>`;
+    if (t.isHolo) b += `<span class="tile-badge top-1 left-1 bg-cyan-950/90 text-cyan-300 border border-cyan-400/50">虚${t.holoTurns}</span>`;
+    if (t.isFlask) b += `<span class="tile-badge bottom-1 inset-x-1 text-center bg-emerald-600/95 text-white">🧪${t.flaskTurns}步</span>`;
+    if (t.crit) b += `<span class="tile-badge top-1 right-1 bg-amber-400 text-slate-950">2×</span>`;
+    if (t.isBomb) b += `<span class="tile-badge bottom-1 inset-x-1 text-center bg-rose-600/95 text-white">💣${t.bombTurns}步</span>`;
+    if (t.val < 0) b += `<span class="tile-badge top-1 left-1 bg-purple-950/90 text-purple-200 border border-purple-400/60">⚛</span>`;
+    const fr = t.frozen > 0 ? `<div class="frost-overlay"><div class="flex justify-between text-[9px] font-black text-slate-950"><span class="px-1 rounded bg-white/90">❄️${t.frozen}</span><span class="px-1 rounded bg-slate-900/90 text-white">撞${t.iceHp}</span></div></div>` : '';
+    el.firstElementChild.innerHTML = `${b}<span style="font-size:${fs}px;line-height:1;">${lbl}</span>${fr}`;
+  }
+  exMap.forEach((el, id) => { if (!active.has(id)) el.remove(); });
+}
+
+function triggerBoardWave(dir, axis) {
+  const w = document.getElementById('wave-overlay'); w.className = 'wave-overlay'; void w.offsetWidth;
+  w.classList.add(axis === 'H' ? (dir === 'left' ? 'wave-atk-left' : 'wave-atk-right') : (dir === 'up' ? 'wave-shd-up' : 'wave-shd-down'));
+}
+function shakeScreen(heavy = false) { const r = document.getElementById('app-root'); r.classList.remove('shake-sm','shake-lg'); void r.offsetWidth; r.classList.add(heavy?'shake-lg':'shake-sm'); }
+function getCellScreenCenter(r, c) { const l = document.getElementById('tile-layer').getBoundingClientRect(); const cs = (l.width - 24)/4; return { x: l.left + c*(cs+8) + cs/2, y: l.top + r*(cs+8) + cs/2 }; }
+function spawnFloatText(x, y, text, color = '#fff', size = '16px') { const el = document.createElement('div'); el.className = 'float-text'; el.style.left = `${x}px`; el.style.top = `${y}px`; el.style.color = color; el.style.fontSize = size; el.textContent = text; document.body.appendChild(el); setTimeout(() => el.remove(), 950); }
+function logMsg(html) { document.getElementById('battle-log').innerHTML = html; }
+
+function updateDragPreview(dir) {
+  const shell = document.getElementById('board-shell'), wm = document.getElementById('drag-watermark');
+  ['left','right','up','down'].forEach(d => document.getElementById(`rail-${d}`).classList.remove('preview-active'));
+  shell.classList.remove('preview-atk','preview-shd','preview-locked');
+  if (!dir) { wm.style.opacity = '0'; return; }
+  if (G?.lockedDir === dir) { shell.classList.add('preview-locked'); wm.style.opacity = '1'; wm.innerHTML = `<div class="px-3 py-1 rounded-xl bg-rose-950/90 border border-rose-400 text-rose-200 font-black text-xs">🔒 方向已封锁</div>`; return; }
+  const axis = (dir === 'left' || dir === 'right') ? 'H' : 'V';
+  if (axis === 'H') { document.getElementById('rail-left').classList.add('preview-active'); document.getElementById('rail-right').classList.add('preview-active'); shell.classList.add('preview-atk'); wm.style.opacity = '1'; wm.innerHTML = `<div class="px-3 py-1 rounded-full bg-rose-600/85 text-white font-black text-xs">${dir==='left'?'←':'→'} ⚔️ 横向攻击</div>`; }
+  else { document.getElementById('rail-up').classList.add('preview-active'); document.getElementById('rail-down').classList.add('preview-active'); shell.classList.add('preview-shd'); wm.style.opacity = '1'; wm.innerHTML = `<div class="px-3 py-1 rounded-full bg-cyan-500/85 text-slate-950 font-black text-xs">${dir==='up'?'↑':'↓'} 🛡️ 纵向护盾</div>`; }
+}
+
+function bindInputs() {
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { cancelTargeting(); closeGuide(); return; }
+    const m = { ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right',ArrowUp:'up',w:'up',W:'up',ArrowDown:'down',s:'down',S:'down' };
+    if (m[e.key]) { e.preventDefault(); handleMove(m[e.key]); }
+  });
+  const shell = document.getElementById('board-shell'); let sx=0, sy=0, tr=false;
+  shell.addEventListener('pointerdown', (e) => { if (G?.targeting) return; sx=e.clientX; sy=e.clientY; tr=true; });
+  window.addEventListener('pointermove', (e) => {
+    if (!tr) return; const dx=e.clientX-sx, dy=e.clientY-sy;
+    if (Math.hypot(dx,dy) < 18) { updateDragPreview(null); return; }
+    updateDragPreview(Math.abs(dx)>Math.abs(dy) ? (dx>0?'right':'left') : (dy>0?'down':'up'));
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (!tr) return; tr=false; updateDragPreview(null);
+    const dx=e.clientX-sx, dy=e.clientY-sy; if (Math.hypot(dx,dy) < 24) return;
+    handleMove(Math.abs(dx)>Math.abs(dy) ? (dx>0?'right':'left') : (dy>0?'down':'up'));
+  });
+  window.addEventListener('pointercancel', () => { tr=false; updateDragPreview(null); });
+  ['hammer','swap','hourglass','phase_unity'].forEach(k => document.getElementById(`scroll-${k}`).onclick = () => useScroll(k));
+  document.getElementById('btn-cancel-target').onclick = cancelTargeting;
+  document.getElementById('btn-guide').onclick = () => { SoundFX.click(); document.getElementById('modal-guide').classList.remove('hidden'); };
+  document.getElementById('btn-sound').onclick = () => { SoundFX.enabled = !SoundFX.enabled; document.getElementById('btn-sound').textContent = SoundFX.enabled ? '🔊' : '🔇'; };
+  document.getElementById('btn-restart').onclick = openCharSelect;
+  document.getElementById('btn-skip-tut').onclick = () => { setTutBubble(null, []); document.getElementById('btn-skip-tut').classList.add('hidden'); openCharSelect(); };
+  window.addEventListener('resize', () => { if (G?.enemy) renderBoard(); });
+}
+
+function closeGuide() { document.getElementById('modal-guide').classList.add('hidden'); }
+function openCharSelect() { SoundFX.click(); setTutBubble(null, []); document.getElementById('btn-skip-tut').classList.add('hidden'); ['modal-end','modal-reward','modal-event','modal-shop'].forEach(id => document.getElementById(id).classList.add('hidden')); document.getElementById('modal-char').classList.remove('hidden'); }
+function startGame(charKey) { SoundFX.init(); SoundFX.click(); setTutBubble(null, []); document.getElementById('btn-skip-tut').classList.add('hidden'); ['modal-char','modal-end','modal-reward','modal-event','modal-shop'].forEach(id => document.getElementById(id).classList.add('hidden')); G = createInitialState(charKey, false); enterStage(0); }
+
+window.onload = function () {
+  FXCanvas.init();
+  document.getElementById('pick-svg-barton').innerHTML = SVGS.barton;
+  document.getElementById('pick-svg-vera').innerHTML = SVGS.vera;
+  document.getElementById('pick-svg-solen').innerHTML = SVGS.solen;
+  bindInputs();
+  G = createInitialState('barton', false);
+  enterStage(0);
+};
+</script>
+</body>
+</html>

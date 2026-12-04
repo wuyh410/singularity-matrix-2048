@@ -1,0 +1,49 @@
+{
+  "characters": [
+    {
+      "id": "barton",
+      "name": "铸炉重甲 · 巴顿",
+      "title": "The Forgemaster",
+      "hp": 95,
+      "difficulty": "上手：低（高容错）",
+      "accent": "#F59E0B",
+      "starter_relic": {
+        "id": "hammer_inertia",
+        "name": "重锤惯性",
+        "desc": "滑行 ≥ 长轴-1 格合并产出 +40%；敌袭后保留至多 15 余盾，下次红攻附加 50% 余盾伤害。"
+      },
+      "special_tiles": "铁砧块（钉死震荡清障）/ 熔铸盾块（金边双效 70%攻+70%盾）",
+      "tags": ["长距助跑冲撞", "余盾反击", "铁砧清障"]
+    },
+    {
+      "id": "vera",
+      "name": "幽影织梭 · 薇拉",
+      "title": "The Phase Weaver",
+      "hp": 70,
+      "difficulty": "上手：中（高频节奏）",
+      "accent": "#00E5FF",
+      "starter_relic": {
+        "id": "phase_afterimage",
+        "name": "相位残影",
+        "desc": "红青攻防交替或单步双色时生成 2 步「全息 2」（必享纯色 +20%）；每交替 3 次令敌倒计时 +1 步。"
+      },
+      "special_tiles": "百变幻影块（通配 ≤32 且纯色 +20%）/ 全息 2（不占死局）",
+      "tags": ["红青交替", "控场延后", "高频连携"]
+    },
+    {
+      "id": "solen",
+      "name": "熵增炼金师 · 索伦",
+      "title": "The Void Alchemist",
+      "hp": 80,
+      "difficulty": "上手：高（风险核爆）",
+      "accent": "#A855F7",
+      "starter_relic": {
+        "id": "equiv_flask",
+        "name": "等价烧瓶",
+        "desc": "任意方块销毁/湮灭回 2 HP 并充能 1 点；满 5 点可免费令 1 个方块翻倍或翻转为反物质负块（4×真伤湮灭）。"
+      },
+      "special_tiles": "不稳定药瓶（3 步自爆 2.5× 伤）/ 反物质负块（正负对撞 4× 真伤）",
+      "tags": ["正负湮灭", "剧毒爆破", "主动充能"]
+    }
+  ]
+}

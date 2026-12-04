@@ -1,0 +1,136 @@
+{
+  "vertical_slice_nodes": [
+    {
+      "index": 0,
+      "act": 1,
+      "type": "combat",
+      "enemy_id": "frost_sentry",
+      "label": "1-1 浅层矩阵 · 冰霜哨兵"
+    },
+    {
+      "index": 1,
+      "act": 1,
+      "type": "combat",
+      "enemy_id": "void_bomber",
+      "label": "1-2 浅层精英 · 虚空爆破手"
+    },
+    {
+      "index": 2,
+      "act": 2,
+      "type": "event",
+      "event_id": "singularity_clock",
+      "label": "2-1 矩阵奇遇 · 静止的奇点钟"
+    },
+    {
+      "index": 3,
+      "act": 2,
+      "type": "combat",
+      "enemy_id": "twin_mirror",
+      "label": "2-2 畸变首领 · 双生镜魔"
+    },
+    {
+      "index": 4,
+      "act": 3,
+      "type": "shop",
+      "label": "3-1 矩阵黑市 · 维度扩容站"
+    },
+    {
+      "index": 5,
+      "act": 3,
+      "type": "combat",
+      "enemy_id": "gravity_overlord",
+      "label": "3-2 奇点终战 · 奇点主宰"
+    }
+  ],
+  "acts": [
+    {
+      "act": 1,
+      "name": "浅层矩阵",
+      "enemies": [
+        {
+          "id": "frost_sentry",
+          "name": "冰霜哨兵",
+          "tier": "normal",
+          "act": 1,
+          "hp": 85,
+          "gold": 48,
+          "color": "#7AA2F7",
+          "enrage_turn": 20,
+          "desc": "每 3 步冻结随机格（提前 1 步红框预警），撞击或邻格合并 2 次即可破冰。",
+          "intents": [
+            { "steps": 3, "atk": 11, "action": "FREEZE", "label": "寒冰冻结 + 11 伤" },
+            { "steps": 3, "atk": 15, "action": "NONE", "label": "冰锥重击 15 伤" }
+          ]
+        },
+        {
+          "id": "void_bomber",
+          "name": "虚空爆破手",
+          "tier": "elite",
+          "act": 1,
+          "hp": 165,
+          "gold": 72,
+          "color": "#A855F7",
+          "enrage_turn": 45,
+          "desc": "投掷 4 步腐化炸弹 [4]：用普通 4 合并拆弹可反弹 32 真伤，引爆则造 26 真伤并留碎石。",
+          "intents": [
+            { "steps": 3, "atk": 14, "action": "BOMB_4", "label": "投掷炸弹[4] + 14 伤" },
+            { "steps": 3, "atk": 20, "action": "NONE", "label": "虚空震荡 20 伤" },
+            { "steps": 3, "atk": 14, "action": "BOMB_4_DOUBLE", "label": "双连投弹 + 14 伤" }
+          ]
+        }
+      ]
+    },
+    {
+      "act": 2,
+      "name": "畸变中枢",
+      "enemies": [
+        {
+          "id": "twin_mirror",
+          "name": "双生镜魔",
+          "tier": "boss",
+          "act": 2,
+          "hp": 620,
+          "gold": 115,
+          "color": "#C084FC",
+          "phase_lock": 0.5,
+          "enrage_turn": 45,
+          "desc": "P1 轮换高频滤波（单步限伤 36）与低频滤波（免 <16 伤）；50% 锁血进入 P2 复制反击。",
+          "intents": [
+            { "steps": 3, "atk": 26, "action": "TOGGLE_FILTER", "label": "切换滤波盾 + 26 伤" },
+            { "steps": 3, "atk": 32, "action": "TOGGLE_FILTER", "label": "镜像折射 + 32 伤" }
+          ],
+          "p2_intents": [
+            { "steps": 3, "atk": 30, "action": "MIRROR_COPY", "label": "镜像复制反击 + 30 伤" },
+            { "steps": 2, "atk": 34, "action": "NONE", "label": "裂镜斩击 34 伤" }
+          ]
+        }
+      ]
+    },
+    {
+      "act": 3,
+      "name": "奇点核心",
+      "enemies": [
+        {
+          "id": "gravity_overlord",
+          "name": "奇点主宰 · 重力畸变体",
+          "tier": "boss",
+          "act": 3,
+          "hp": 1250,
+          "gold": 180,
+          "color": "#FACC15",
+          "phase_lock": 0.5,
+          "enrage_turn": 45,
+          "desc": "P1 封锁方向与坠石；50% 锁血后开启中心引力井（+30% 产出）且每 4 步顺时针 90° 旋转整个矩阵。",
+          "intents": [
+            { "steps": 3, "atk": 38, "action": "LOCK_DIR", "label": "方向封锁(2步) + 38 伤" },
+            { "steps": 3, "atk": 44, "action": "DROP_STONE", "label": "陨石坠落 + 44 伤" }
+          ],
+          "p2_intents": [
+            { "steps": 2, "atk": 42, "action": "GRAVITY_PULSE", "label": "引力重击 42 伤" },
+            { "steps": 2, "atk": 48, "action": "ROTATE_90", "label": "90° 维度翻转 + 48 伤" }
+          ]
+        }
+      ]
+    }
+  ]
+}
