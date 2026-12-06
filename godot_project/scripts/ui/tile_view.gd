@@ -8,6 +8,10 @@ var compact_mode: bool = false
 
 var _shader_rect: ColorRect
 var _tile_mat: ShaderMaterial
+const STRIKE = preload("res://assets/tiles/strike.svg")
+const GUARD = preload("res://assets/tiles/guard.svg")
+const CHARGE = preload("res://assets/tiles/charge.svg")
+var _plate := TextureRect.new()
 var _val_label: Label
 var _badge_tl: Label
 var _badge_tr: Label
@@ -28,6 +32,10 @@ func _init() -> void:
 		_tile_mat.shader = shader
 		_shader_rect.material = _tile_mat
 
+	_plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_plate)
 	_val_label = Label.new()
 	_val_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_val_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -85,13 +93,14 @@ func _refresh_visual() -> void:
 	var tier_lvl: float = 0.0
 	var sp_mode: float = 0.0
 
+	_plate.texture = null
 	_badge_tl.text = ""
 	_badge_tr.text = ""
 	_badge_bottom.text = ""
 
 	if tile_state.is_stone:
 		bg = Color("#2D3748")
-		accent = Color("#94A3B8")
+		accent = Color("#bcb5ae")
 		_val_label.text = "碎石"
 		text_col = Color("#CBD5E1")
 	elif tile_state.is_bomb:
@@ -99,7 +108,8 @@ func _refresh_visual() -> void:
 		accent = UiTheme.ATK_RED
 		tier_lvl = 1.0
 		_val_label.text = str(v)
-		_badge_tl.text = "💣"
+		_plate.texture = CHARGE
+		_badge_tl.text = "引信"
 		_badge_bottom.text = "%d步爆" % tile_state.bomb_turns
 		_badge_bottom.add_theme_color_override("font_color", Color("#FCA5A5"))
 	elif v < 0:
@@ -148,6 +158,7 @@ func _refresh_visual() -> void:
 		_badge_bottom.add_theme_color_override("font_color", UiTheme.SHD_CYAN)
 	else:
 		var is_red: bool = (tile_state.color_type == "red")
+		_plate.texture = STRIKE if is_red else GUARD
 		if abs_v <= 4:
 			bg = Color("#3A131A") if is_red else Color("#0B2A3B")
 			accent = Color("#DC2626") if is_red else Color("#0284C7")
@@ -201,10 +212,14 @@ func _refresh_visual() -> void:
 		_badge_bottom.add_theme_color_override("font_color", Color.WHITE)
 
 
-func play_merge_pop() -> void:
+func play_merge_pop(delay: float = 0.0) -> void:
+	if delay > 0.0:
+		await get_tree().create_timer(delay).timeout
+
 	pivot_offset = size * 0.5
 	var tw: Tween = create_tween()
-	tw.tween_property(self, "scale", Vector2(1.18, 1.18), 0.06).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	scale = Vector2(1.13, 0.88)
+	tw.tween_property(self, "scale", Vector2(0.97, 1.10), 0.055).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(self, "scale", Vector2.ONE, 0.10).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	if _tile_mat != null:
 		_tile_mat.set_shader_parameter("flash_amount", 0.85)

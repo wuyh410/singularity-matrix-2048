@@ -6,6 +6,8 @@ extends Control
 var _enemy: EnemyController = null
 var _portrait_frame: PanelContainer
 var _portrait_tex: TextureRect
+var _crest := TextureRect.new()
+var _crest_id := ""
 var _flash_mat: ShaderMaterial
 var _name_lbl: Label
 var _tier_lbl: Label
@@ -68,7 +70,7 @@ func play_attack_lunge() -> void:
 func _build_ui() -> void:
 	var panel: PanelContainer = PanelContainer.new()
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	panel.add_theme_stylebox_override("panel", UiTheme.make_panel(Color(0.05, 0.08, 0.15, 0.92), UiTheme.BORDER_SUBTLE, 14, 1))
+	panel.add_theme_stylebox_override("panel", UiTheme.painted_style(preload("res://assets/interface/ink.svg")))
 	add_child(panel)
 
 	var margin: MarginContainer = MarginContainer.new()
@@ -85,7 +87,7 @@ func _build_ui() -> void:
 	# Left: Framed Enemy / Boss Illustration with hit_flash.gdshader
 	_portrait_frame = PanelContainer.new()
 	_portrait_frame.custom_minimum_size = Vector2(104, 114)
-	_portrait_frame.add_theme_stylebox_override("panel", UiTheme.make_panel(Color("#090D16"), UiTheme.ATK_RED, 12, 2))
+	_portrait_frame.add_theme_stylebox_override("panel", UiTheme.make_panel(Color("#19191e"), UiTheme.ATK_RED, 12, 2))
 	hbox.add_child(_portrait_frame)
 
 	var port_clip: Control = Control.new()
@@ -103,6 +105,10 @@ func _build_ui() -> void:
 		_flash_mat.shader = shader
 		_portrait_tex.material = _flash_mat
 	port_clip.add_child(_portrait_tex)
+	_crest.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	port_clip.add_child(_crest)
 
 	# Middle: Name, Delayed Trail HP bar + 50% Phase Lock, Intent & Statuses
 	var vbox: VBoxContainer = VBoxContainer.new()
@@ -226,7 +232,7 @@ func bind_enemy(ec: EnemyController) -> void:
 	var tex: Texture2D = load(tex_path)
 	if tex != null:
 		_portrait_tex.texture = tex
-	_portrait_frame.add_theme_stylebox_override("panel", UiTheme.make_panel(Color("#090D16"), ec.accent_color, 12, 2))
+	_portrait_frame.add_theme_stylebox_override("panel", UiTheme.make_panel(Color("#19191e"), ec.accent_color, 12, 2))
 	refresh()
 
 
@@ -248,11 +254,18 @@ func refresh() -> void:
 	if _last_hp > _enemy.current_hp:
 		_trigger_hit_reaction()
 	if _last_phase != _enemy.phase and _enemy.phase == 2:
-		AudioSynth.play_boss_phase()
-		AudioSynth.play_bgm("boss_p2")
+		_portrait_tex.texture = load("res://assets/art/boss_%s_p2.jpg" % _enemy.enemy_id)
 	_last_hp = _enemy.current_hp
 	_last_phase = _enemy.phase
 
+	var crest_id := ""
+	if _enemy.enemy_id == "twin_mirror":
+		crest_id = "mirror_split" if _enemy.phase == 2 else ("mirror_cap" if _enemy.filter_mode == "HIGH_CAP_36" else "mirror_gate")
+	elif _enemy.enemy_id == "gravity_overlord":
+		crest_id = "orbit_open" if _enemy.phase == 2 else "orbit"
+	if crest_id != _crest_id:
+		_crest_id = crest_id
+		_crest.texture = load("res://assets/boss_frames/%s.svg" % crest_id) if crest_id != "" else null
 	_name_lbl.text = _enemy.display_name
 
 	var tier_text: String = "普通"
@@ -284,19 +297,24 @@ func refresh() -> void:
 		_countdown_box.add_theme_stylebox_override("panel", UiTheme.make_panel(Color("#7F1D1D"), UiTheme.ATK_RED, 10, 2))
 		_countdown_lbl.add_theme_color_override("font_color", Color("#FECACA"))
 	else:
-		_intent_panel.add_theme_stylebox_override("panel", UiTheme.make_panel(Color("#132038"), Color(0.58, 0.64, 0.72, 0.35), 8, 1))
+		_intent_panel.add_theme_stylebox_override("panel", UiTheme.make_panel(Color("#383032"), Color(0.58, 0.64, 0.72, 0.35), 8, 1))
 		_intent_lbl.add_theme_color_override("font_color", UiTheme.TEXT_MAIN)
 		_intent_lbl.text = "意图：%s" % _enemy.get_intent_summary()
-		_countdown_box.add_theme_stylebox_override("panel", UiTheme.make_panel(Color("#111827"), UiTheme.NOVA_GOLD, 10, 1))
+		_countdown_box.add_theme_stylebox_override("panel", UiTheme.make_panel(Color("#282528"), UiTheme.NOVA_GOLD, 10, 1))
 		_countdown_lbl.add_theme_color_override("font_color", UiTheme.NOVA_GOLD)
 
 	var tags: Array = []
+	if _enemy.is_boss:
+		if _enemy.phase == 1:
+			tags.append("半血转阶段")
+		elif _enemy.enemy_id == "twin_mirror":
+			tags.append("裂镜 · 滤波解除，反击借用最高单击")
 	if _enemy.poison > 0:
 		tags.append("☠剧毒 %d" % _enemy.poison)
 	if _enemy.filter_mode == "HIGH_CAP_36":
-		tags.append("⚡高频滤波(限伤36)")
+		tags.append("高频盾 · 每次普通伤害最多 36")
 	elif _enemy.filter_mode == "LOW_IMMUNE_16":
-		tags.append("⚡低频滤波(免<16)")
+		tags.append("低频盾 · 普通伤害不足 16 全免")
 	if _enemy.gravity_well_active:
 		tags.append("🌀中心引力井(+30%,滞留3步压碎)")
 	if _enemy.locked_direction != "":

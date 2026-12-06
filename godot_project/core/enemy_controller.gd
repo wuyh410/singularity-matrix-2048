@@ -110,6 +110,14 @@ func get_intent_summary() -> String:
 			return "重击 %d" % atk
 
 
+func filter_hit(raw: int) -> int:
+	if filter_mode == "HIGH_CAP_36":
+		return mini(36, raw)
+	if filter_mode == "LOW_IMMUNE_16" and raw < 16:
+		return 0
+	return raw
+
+
 func apply_damage(raw_amount: int, is_true_damage: bool = false) -> Dictionary:
 	if raw_amount <= 0 or current_hp <= 0:
 		return {"actual_hp_dmg": 0, "blocked_by_filter": false, "phase_triggered": false}
@@ -118,10 +126,9 @@ func apply_damage(raw_amount: int, is_true_damage: bool = false) -> Dictionary:
 	var blocked_by_filter: bool = false
 
 	if not is_true_damage:
-		if filter_mode == "HIGH_CAP_36" and dmg > 36:
-			dmg = 36
-			blocked_by_filter = true
-		elif filter_mode == "LOW_IMMUNE_16" and dmg < 16:
+		dmg = filter_hit(raw_amount)
+		blocked_by_filter = dmg != raw_amount
+		if dmg == 0:
 			return {"actual_hp_dmg": 0, "blocked_by_filter": true, "phase_triggered": false}
 
 	if not is_true_damage and dmg > last_player_max_hit:

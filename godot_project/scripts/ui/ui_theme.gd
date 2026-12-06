@@ -2,20 +2,20 @@ class_name UiTheme
 extends RefCounted
 ## Centralized Cyberpunk Color Semantics (GDD 8.2), Crisp HiDPI Font & High-Contrast Tactile Buttons
 
-const BG_DEEP: Color = Color("#090D16")
-const BG_PANEL: Color = Color(0.06, 0.09, 0.16, 0.94)
-const BG_CARD: Color = Color("#111827")
-const BORDER_SUBTLE: Color = Color(0.58, 0.64, 0.72, 0.28)
-const TEXT_MAIN: Color = Color("#F8FAFC")
-const TEXT_MUTED: Color = Color("#94A3B8")
+const BG_DEEP: Color = Color("#19191e")
+const BG_PANEL: Color = Color("#302b44f5")
+const BG_CARD: Color = Color("#282528")
+const BORDER_SUBTLE: Color = Color("#b8a1c783")
+const TEXT_MAIN: Color = Color("#fff1db")
+const TEXT_MUTED: Color = Color("#bcb5ae")
 
-const ATK_RED: Color = Color("#FF4D4F")
-const SHD_CYAN: Color = Color("#00E5FF")
-const NOVA_GOLD: Color = Color("#FACC15")
-const VOID_PURPLE: Color = Color("#A855F7")
-const ICE_BLUE: Color = Color("#7AA2F7")
-const TOXIC_GREEN: Color = Color("#4ADE80")
-const AMBER_FORGE: Color = Color("#F59E0B")
+const ATK_RED: Color = Color("#ff8182")
+const SHD_CYAN: Color = Color("#8de3d7")
+const NOVA_GOLD: Color = Color("#ffcf78")
+const VOID_PURPLE: Color = Color("#c39ac9")
+const ICE_BLUE: Color = Color("#a2c9dd")
+const TOXIC_GREEN: Color = Color("#9ac998")
+const AMBER_FORGE: Color = Color("#e7ad72")
 
 
 static func build_theme() -> Theme:
@@ -37,14 +37,13 @@ static func build_theme() -> Theme:
 	theme.default_font = sys_font
 	theme.default_font_size = 14
 
-	var btn_normal: StyleBoxFlat = make_tactile_button(Color("#1C2B47"), Color("#38BDF8"), 9, 2, 3)
-	var btn_hover: StyleBoxFlat = make_tactile_button(Color("#273D66"), SHD_CYAN, 9, 2, 3)
+	var btn_hover: StyleBoxFlat = make_tactile_button(Color("#50413a"), SHD_CYAN, 9, 2, 3)
 	btn_hover.shadow_color = Color(0.0, 0.90, 1.0, 0.28)
 	btn_hover.shadow_size = 5
 	var btn_pressed: StyleBoxFlat = make_tactile_button(Color("#0F172A"), NOVA_GOLD, 9, 2, 2)
 	var btn_disabled: StyleBoxFlat = make_tactile_button(Color(0.07, 0.10, 0.16, 0.78), Color("#334155"), 9, 1, 1)
 
-	theme.set_stylebox("normal", "Button", btn_normal)
+	theme.set_stylebox("normal", "Button", painted_style(preload("res://assets/interface/ink.svg")))
 	theme.set_stylebox("hover", "Button", btn_hover)
 	theme.set_stylebox("pressed", "Button", btn_pressed)
 	theme.set_stylebox("disabled", "Button", btn_disabled)
@@ -93,9 +92,33 @@ static func style_primary_button(btn: Button, accent: Color) -> void:
 	var h: StyleBoxFlat = make_tactile_button(bg_h, Color.WHITE, 10, 2, 4)
 	h.shadow_color = Color(accent.r, accent.g, accent.b, 0.40)
 	h.shadow_size = 6
-	var p: StyleBoxFlat = make_tactile_button(Color("#090D16"), accent, 10, 2, 2)
+	var p: StyleBoxFlat = make_tactile_button(Color("#19191e"), accent, 10, 2, 2)
 	btn.add_theme_stylebox_override("normal", n)
 	btn.add_theme_stylebox_override("hover", h)
 	btn.add_theme_stylebox_override("pressed", p)
 	btn.add_theme_color_override("font_color", Color.WHITE)
 	btn.add_theme_font_size_override("font_size", 14)
+
+
+static func painted_style(texture: Texture2D) -> StyleBoxTexture:
+	var style := StyleBoxTexture.new()
+	style.texture = texture
+	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+		style.set_texture_margin(side, 14)
+		style.set_content_margin(side, 8 if side in [SIDE_LEFT, SIDE_RIGHT] else 4)
+	return style
+
+
+static func painted_button(button: Button, paper: bool = false) -> void:
+	var texture: Texture2D = preload("res://assets/interface/paper.svg") if paper else preload("res://assets/interface/seal.svg")
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var style := painted_style(texture)
+		match state:
+			"hover": style.modulate_color = Color(1.1, 1.08, 1.02)
+			"pressed": style.modulate_color = Color(0.82, 0.77, 0.7)
+			"disabled": style.modulate_color = Color(0.62, 0.61, 0.59)
+		button.add_theme_stylebox_override(state, style)
+	var ink := Color("#372820") if paper else Color("#fff1d4")
+	for key in ["font_color", "font_hover_color", "font_pressed_color"]:
+		button.add_theme_color_override(key, ink)
+	button.add_theme_constant_override("outline_size", 0)

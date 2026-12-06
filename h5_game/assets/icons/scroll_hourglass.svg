@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0C4A6E"/><stop offset="100%" stop-color="#090D16"/>
+      <stop offset="0%" stop-color="#0C4A6E"/><stop offset="100%" stop-color="#242125"/>
     </linearGradient>
   </defs>
-  <rect x="2" y="2" width="60" height="60" rx="12" fill="url(#bg)" stroke="#00E5FF" stroke-width="2.5"/>
-  <rect x="18" y="10" width="28" height="4" rx="2" fill="#FACC15"/>
-  <rect x="18" y="50" width="28" height="4" rx="2" fill="#FACC15"/>
-  <path d="M21 14 H43 L34 32 L43 50 H21 L30 32 Z" fill="#083344" stroke="#00E5FF" stroke-width="2.2"/>
-  <polygon points="24,18 40,18 32,30" fill="#00E5FF" fill-opacity="0.75"/>
-  <polygon points="25,47 39,47 32,36" fill="#FACC15" fill-opacity="0.85"/>
+  <rect x="2" y="2" width="60" height="60" rx="5" fill="url(#bg)" stroke="#8ad0c0" stroke-width="2.5"/>
+  <rect x="18" y="10" width="28" height="4" rx="2" fill="#e9c786"/>
+  <rect x="18" y="50" width="28" height="4" rx="2" fill="#e9c786"/>
+  <path d="M21 14 H43 L34 32 L43 50 H21 L30 32 Z" fill="#083344" stroke="#8ad0c0" stroke-width="2.2"/>
+  <polygon points="24,18 40,18 32,30" fill="#8ad0c0" fill-opacity="0.75"/>
+  <polygon points="25,47 39,47 32,36" fill="#e9c786" fill-opacity="0.85"/>
 </svg>

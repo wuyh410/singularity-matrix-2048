@@ -6,6 +6,15 @@ signal character_chosen(char_id: String)
 
 var _bgm_btn: Button
 var _sfx_btn: Button
+var _hero := TextureRect.new()
+var _hero_name := Label.new()
+var _role := Label.new()
+var _stats := Label.new()
+var _relic := Label.new()
+var _description := Label.new()
+var _special := Label.new()
+var _selected_id := ""
+var _tabs := HBoxContainer.new()
 
 
 func _ready() -> void:
@@ -51,7 +60,12 @@ func _build_ui() -> void:
 	var title: Label = Label.new()
 	title.text = "奇点矩阵 2048"
 	title.add_theme_font_size_override("font_size", 28)
-	title.add_theme_color_override("font_color", UiTheme.SHD_CYAN)
+	title.add_theme_color_override("font_color", Color("#fff0cf"))
+	var title_font := SystemFont.new()
+	title_font.font_names = PackedStringArray(["Microsoft YaHei UI", "Noto Sans CJK SC", "sans-serif"])
+	title_font.font_weight = 900
+	title_font.font_italic = true
+	title.add_theme_font_override("font", title_font)
 	title_box.add_child(title)
 
 	var subtitle: Label = Label.new()
@@ -66,6 +80,7 @@ func _build_ui() -> void:
 	_bgm_btn.pressed.connect(func() -> void:
 		_bgm_btn.text = "🎵" if AudioSynth.toggle_bgm() else "🔇"
 	)
+	_bgm_btn.flat = true
 	top_bar.add_child(_bgm_btn)
 
 	_sfx_btn = Button.new()
@@ -74,11 +89,12 @@ func _build_ui() -> void:
 	_sfx_btn.pressed.connect(func() -> void:
 		_sfx_btn.text = "🔊" if AudioSynth.toggle_sfx() else "🔈"
 	)
+	_sfx_btn.flat = true
 	top_bar.add_child(_sfx_btn)
 
 	# v2.1 Core Rule Quick Card
 	var rule_panel: PanelContainer = PanelContainer.new()
-	rule_panel.add_theme_stylebox_override("panel", UiTheme.make_panel(Color(0.06, 0.09, 0.16, 0.90), Color(0.0, 0.9, 1.0, 0.35), 12, 1))
+	rule_panel.add_theme_stylebox_override("panel", UiTheme.make_panel(Color("#302a2bef"), Color(0.0, 0.9, 1.0, 0.35), 12, 1))
 	vbox.add_child(rule_panel)
 
 	var rm: MarginContainer = MarginContainer.new()
@@ -91,96 +107,105 @@ func _build_ui() -> void:
 	var rule_lbl: Label = Label.new()
 	rule_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rule_lbl.add_theme_font_size_override("font_size", 12)
-	rule_lbl.text = "【v2.1 核心法则】同数皆可合，撞击方决定属性与染色：\n• 熔岩红撞入 → 发动攻击并染红  |  赛博青撞入 → 叠加护盾并染青\n• 同色碰撞触发「纯色专精 +20%」  |  拖拽棋盘可 1ms 实时预演碰撞箭头"
+	rule_lbl.text = "同数相合，撞入的一方决定攻防。\n朱红主攻，青玉护身。同色合并加成 20%。拖动可预览。"
 	rm.add_child(rule_lbl)
 
 	DataLoader.ensure_loaded()
+	var painting := Control.new()
+	painting.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	painting.clip_contents = true
+	vbox.add_child(painting)
+	_hero.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	painting.add_child(_hero)
+	var frame := TextureRect.new()
+	frame.texture = preload("res://assets/interface/portrait_frame.svg")
+	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	painting.add_child(frame)
+
+	var caption := PanelContainer.new()
+	caption.add_theme_stylebox_override("panel", UiTheme.painted_style(preload("res://assets/interface/ink.svg")))
+	painting.add_child(caption)
+	caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	caption.offset_left = 10
+	caption.offset_top = -97
+	caption.offset_right = 202
+	caption.offset_bottom = -10
+	var titles := VBoxContainer.new()
+	caption.add_child(titles)
+	titles.add_child(_role)
+	_role.add_theme_color_override("font_color", UiTheme.NOVA_GOLD)
+	titles.add_child(_hero_name)
+	_hero_name.add_theme_font_override("font", title_font)
+	_hero_name.add_theme_font_size_override("font_size", 42)
+	_hero_name.add_theme_constant_override("outline_size", 4)
+
+	vbox.add_child(_tabs)
+	var group := ButtonGroup.new()
 	for cdata in DataLoader.characters:
-		vbox.add_child(_create_char_card(cdata))
+		var tab := Button.new()
+		tab.toggle_mode = true
+		tab.button_group = group
+		tab.name = str(cdata.id)
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.custom_minimum_size.y = 52
+		tab.expand_icon = true
+		tab.add_theme_constant_override("icon_max_width", 40)
+		tab.text = str(cdata.name).get_slice(" · ", 1)
+		tab.icon = load("res://assets/art/char_%s.png" % cdata.id)
+		UiTheme.painted_button(tab, true)
+		tab.pressed.connect(func() -> void:
+			AudioSynth.play_ui_click()
+			_select_character(cdata)
+		)
+		_tabs.add_child(tab)
 
-
-func _create_char_card(cdata: Dictionary) -> Control:
-	var cid: String = str(cdata.get("id", "barton"))
-	var accent: Color = Color(str(cdata.get("accent", "#00E5FF")))
-	var starter: Dictionary = cdata.get("starter_relic", {})
-
-	var card: PanelContainer = PanelContainer.new()
-	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	card.add_theme_stylebox_override("panel", UiTheme.make_panel(Color(0.05, 0.08, 0.15, 0.92), accent, 14, 2))
-
-	var m: MarginContainer = MarginContainer.new()
-	m.add_theme_constant_override("margin_left", 12)
-	m.add_theme_constant_override("margin_right", 12)
-	m.add_theme_constant_override("margin_top", 10)
-	m.add_theme_constant_override("margin_bottom", 10)
-	card.add_child(m)
-
-	var hbox: HBoxContainer = HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 12)
-	m.add_child(hbox)
-
-	# Left: Character Portrait Frame
-	var p_frame: PanelContainer = PanelContainer.new()
-	p_frame.custom_minimum_size = Vector2(124, 150)
-	p_frame.add_theme_stylebox_override("panel", UiTheme.make_panel(Color("#090D16"), accent, 12, 2))
-	hbox.add_child(p_frame)
-
-	var p_clip: Control = Control.new()
-	p_clip.clip_contents = true
-	p_clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	p_frame.add_child(p_clip)
-
-	var tex_rect: TextureRect = TextureRect.new()
-	tex_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	var tex: Texture2D = load("res://assets/art/char_%s.png" % cid)
-	if tex != null:
-		tex_rect.texture = tex
-	p_clip.add_child(tex_rect)
-
-	# Right: Character Details & Start Button
-	var v: VBoxContainer = VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_theme_constant_override("separation", 5)
-	hbox.add_child(v)
-
-	var name_lbl: Label = Label.new()
-	name_lbl.text = "%s  (HP %d)" % [str(cdata.get("name", "")), int(cdata.get("hp", 80))]
-	name_lbl.add_theme_font_size_override("font_size", 16)
-	name_lbl.add_theme_color_override("font_color", accent)
-	v.add_child(name_lbl)
-
-	var diff_lbl: Label = Label.new()
-	diff_lbl.text = str(cdata.get("difficulty", ""))
-	diff_lbl.add_theme_font_size_override("font_size", 11)
-	diff_lbl.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
-	v.add_child(diff_lbl)
-
-	var relic_lbl: Label = Label.new()
-	relic_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	relic_lbl.add_theme_font_size_override("font_size", 11)
-	relic_lbl.text = "初始遗物【%s】：%s" % [str(starter.get("name", "")), str(starter.get("desc", ""))]
-	v.add_child(relic_lbl)
-
-	var tile_lbl: Label = Label.new()
-	tile_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tile_lbl.add_theme_font_size_override("font_size", 10)
-	tile_lbl.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
-	tile_lbl.text = "专属：%s" % str(cdata.get("special_tiles", ""))
-	v.add_child(tile_lbl)
-
-	var spacer: Control = Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(spacer)
-
-	var btn: Button = Button.new()
-	btn.text = "潜入奇点矩阵 →"
-	btn.custom_minimum_size = Vector2(0, 36)
-	UiTheme.style_primary_button(btn, accent)
-	btn.pressed.connect(func() -> void:
+	var paper := PanelContainer.new()
+	var sheet := UiTheme.painted_style(preload("res://assets/interface/paper.svg"))
+	sheet.content_margin_left = 18
+	sheet.content_margin_right = 18
+	sheet.content_margin_top = 11
+	sheet.content_margin_bottom = 13
+	paper.add_theme_stylebox_override("panel", sheet)
+	vbox.add_child(paper)
+	var notes := VBoxContainer.new()
+	notes.add_theme_constant_override("separation", 5)
+	paper.add_child(notes)
+	for label in [_stats, _relic, _description, _special]:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.add_theme_color_override("font_color", Color("#362820"))
+		notes.add_child(label)
+	_stats.add_theme_font_size_override("font_size", 13)
+	_relic.add_theme_font_size_override("font_size", 23)
+	_relic.add_theme_font_override("font", title_font)
+	_description.custom_minimum_size.y = 40
+	var start := Button.new()
+	start.name = "EnterBattle"
+	start.text = "出 战"
+	start.custom_minimum_size.y = 58
+	start.add_theme_font_override("font", title_font)
+	start.add_theme_font_size_override("font_size", 23)
+	UiTheme.painted_button(start)
+	start.pressed.connect(func() -> void:
 		AudioSynth.play_ui_click()
-		character_chosen.emit(cid)
+		character_chosen.emit(_selected_id)
 	)
-	v.add_child(btn)
-	return card
+	vbox.add_child(start)
+	_tabs.get_child(0).button_pressed = true
+	_select_character(DataLoader.characters[0])
+
+
+func _select_character(cdata: Dictionary) -> void:
+	_selected_id = str(cdata.id)
+	for tab in _tabs.get_children():
+		UiTheme.painted_button(tab, str(tab.name) != _selected_id)
+	_hero.texture = load("res://assets/art/char_%s.png" % _selected_id)
+	_role.text = str(cdata.name).get_slice(" · ", 0)
+	_hero_name.text = str(cdata.name).get_slice(" · ", 1)
+	_stats.text = "体力 %d   ·   %s" % [cdata.hp, cdata.difficulty]
+	_relic.text = str(cdata.starter_relic.name)
+	_description.text = str(cdata.starter_relic.desc)
+	_special.text = "专属方块 · " + str(cdata.special_tiles)

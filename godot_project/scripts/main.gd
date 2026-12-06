@@ -160,7 +160,7 @@ func _enter_current_node() -> void:
 			var eid: String = str(node.get("enemy_id", "frost_sentry"))
 			var edata: Dictionary = DataLoader.get_enemy(eid)
 			_fade_in(_combat_screen)
-			AudioSynth.play_bgm("combat")
+			AudioSynth.play_bgm("boss" if edata.get("tier") == "boss" else "combat")
 			_combat_screen.begin_encounter(edata, str(node.get("label", "")))
 		"event":
 			_fade_in(_event_screen)

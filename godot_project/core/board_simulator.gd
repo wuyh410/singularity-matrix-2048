@@ -209,6 +209,7 @@ func simulate_slide(grid: Array, dir: String, options: Dictionary = {}) -> Dicti
 							"val": new_val,
 							"output_color": str(aff["output_color"]),
 							"is_pure_color": bool(aff["is_pure_color"]),
+							"has_aegis": merges.back()["has_aegis"],
 							"tile_id": wall_tile.id,
 						})
 						if absi(new_val) >= supernova_threshold:
@@ -278,7 +279,9 @@ func simulate_slide(grid: Array, dir: String, options: Dictionary = {}) -> Dicti
 						"val": new_val,
 						"output_color": out_color,
 						"is_pure_color": bool(aff["is_pure_color"]),
+						"has_aegis": merges.back()["has_aegis"],
 						"tile_id": merged.id,
+						"bomb_defused": merges.back()["bomb_defused"],
 					})
 					if absi(new_val) >= supernova_threshold:
 						supernovas.append({"cell": dest, "color_type": out_color, "val": new_val})
@@ -361,7 +364,9 @@ func simulate_slide(grid: Array, dir: String, options: Dictionary = {}) -> Dicti
 					"val": new_val,
 					"output_color": out_color,
 					"is_pure_color": bool(aff["is_pure_color"]),
+					"has_aegis": merges.back()["has_aegis"],
 					"tile_id": merged.id,
+					"bomb_defused": merges.back()["bomb_defused"],
 				})
 				if absi(new_val) >= supernova_threshold:
 					supernovas.append({"cell": pt_head, "color_type": out_color, "val": new_val})

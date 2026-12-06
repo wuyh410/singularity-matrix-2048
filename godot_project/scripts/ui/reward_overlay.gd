@@ -28,7 +28,7 @@ func _build_ui() -> void:
 	add_child(margin)
 
 	var card: PanelContainer = PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UiTheme.make_panel(UiTheme.BG_PANEL, UiTheme.NOVA_GOLD, 16, 2))
+	card.add_theme_stylebox_override("panel", UiTheme.painted_style(preload("res://assets/interface/ink.svg")))
 	margin.add_child(card)
 
 	var cm: MarginContainer = MarginContainer.new()
@@ -129,7 +129,7 @@ func _make_relic_choice_button(rdata: Dictionary) -> Control:
 
 	var icon_frame: PanelContainer = PanelContainer.new()
 	icon_frame.custom_minimum_size = Vector2(56, 56)
-	icon_frame.add_theme_stylebox_override("panel", UiTheme.make_panel(Color("#090D16"), border, 10, 2))
+	icon_frame.add_theme_stylebox_override("panel", UiTheme.make_panel(Color("#19191e"), border, 10, 2))
 	hbox.add_child(icon_frame)
 
 	var icon_rect: TextureRect = TextureRect.new()

@@ -9,7 +9,7 @@
       title: 'The Forgemaster',
       hp: 95,
       difficulty: '上手：低（高容错）',
-      accent: '#F59E0B',
+      accent: '#e7ad72',
       portrait: 'assets/art/char_barton.jpg',
       starterRelic: {
         id: 'hammer_inertia',
@@ -24,7 +24,7 @@
       title: 'The Phase Weaver',
       hp: 70,
       difficulty: '上手：中（高频节奏）',
-      accent: '#00E5FF',
+      accent: '#82cfc1',
       portrait: 'assets/art/char_vera.jpg',
       starterRelic: {
         id: 'phase_afterimage',
@@ -39,7 +39,7 @@
       title: 'The Void Alchemist',
       hp: 80,
       difficulty: '上手：高（风险核爆）',
-      accent: '#A855F7',
+      accent: '#c39ac9',
       portrait: 'assets/art/char_solen.jpg',
       starterRelic: {
         id: 'equiv_flask',
@@ -76,7 +76,7 @@
   const ENEMIES = {
     frost_sentry: {
       id: 'frost_sentry', name: '冰霜哨兵', tier: 'normal', act: 1, hp: 85, gold: 48,
-      color: '#7AA2F7', portrait: 'assets/art/enemy_frost_sentry.jpg', enrageTurn: 20,
+      color: '#a2c9dd', portrait: 'assets/art/enemy_frost_sentry.jpg', enrageTurn: 20,
       desc: '每 3 步冻结随机格（提前 1 步红框预警），撞击或邻格合并 2 次即可破冰。',
       intents: [
         { steps: 3, atk: 11, action: 'FREEZE', label: '寒冰冻结 + 11 伤' },
@@ -85,7 +85,7 @@
     },
     void_bomber: {
       id: 'void_bomber', name: '虚空爆破手', tier: 'elite', act: 1, hp: 165, gold: 72,
-      color: '#A855F7', portrait: 'assets/art/enemy_void_bomber.jpg', enrageTurn: 45,
+      color: '#c39ac9', portrait: 'assets/art/enemy_void_bomber.jpg', enrageTurn: 45,
       desc: '投掷 4 步腐化炸弹 [4]：用普通 4 合并拆弹可反弹 32 真伤，引爆则造 26 真伤并留碎石。',
       intents: [
         { steps: 3, atk: 14, action: 'BOMB_4', label: '投掷炸弹[4] + 14 伤' },
@@ -108,7 +108,7 @@
     },
     gravity_overlord: {
       id: 'gravity_overlord', name: '奇点主宰 · 重力畸变体', tier: 'boss', act: 3, hp: 1250, gold: 180,
-      color: '#FACC15', portrait: 'assets/art/boss_gravity_overlord.jpg', phaseLock: 0.5, enrageTurn: 45,
+      color: '#eaca89', portrait: 'assets/art/boss_gravity_overlord.jpg', phaseLock: 0.5, enrageTurn: 45,
       desc: 'P1 封锁方向与坠石；50% 锁血后开启中心引力井（+30% 产出）且每 4 步顺时针 90° 旋转整个矩阵。',
       intents: [
         { steps: 3, atk: 38, action: 'LOCK_DIR', label: '方向封锁(2步) + 38 伤' },

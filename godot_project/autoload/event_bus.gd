@@ -9,9 +9,11 @@ signal screen_shake_requested(intensity: float, duration: float)
 signal run_state_changed()
 
 # Decoupled VFX Signals consumed by VfxManager
-signal vfx_bolt_requested(from_pos: Vector2, to_pos: Vector2, color: Color, power: int)
+signal vfx_bolt_requested(from_pos: Vector2, to_pos: Vector2, color: Color, power: int, kind: String, hp_loss: int)
 signal vfx_shield_requested(from_pos: Vector2, to_pos: Vector2, amount: int)
 signal vfx_burst_requested(pos: Vector2, color: Color, count: int, kind: String)
+signal battle_accent_requested(kind: String, origin: Vector2, width: float, delay_ms: int, target: Vector2)
+signal battle_accents_cleared()
 signal vfx_shockwave_requested(screen_pos: Vector2, strength: float)
 signal danger_vignette_changed(level: float)
 

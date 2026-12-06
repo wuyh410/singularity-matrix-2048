@@ -8,11 +8,54 @@
   const bolts = [];
   const particles = [];
   const rings = [];
+  const sheets = new Map();
+  const accents = [];
+  const lastContact = new Map();
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function accent(name, from, width, delay = 0, to = from) {
+    accents.push({ name, from, to, width, start: performance.now() + delay });
+  }
+
+  function drawAccents(now) {
+    for (let i = accents.length - 1; i >= 0; i--) {
+      const a = accents[i], ms = now - a.start;
+      if (ms < 0) continue;
+      const phase = a.name === 'mirror' || a.name === 'gravity';
+      const frames = phase ? 32 : a.name.startsWith('nova_') ? 24 : 8;
+      const travel = a.name === 'counter';
+      if (ms >= (travel ? 86 : frames * 1000 / 32)) { accents.splice(i, 1); continue; }
+      if (travel) {
+        if (still.matches) continue;
+        const p = ms / 86, dx = a.to.x - a.from.x, dy = a.to.y - a.from.y;
+        const tail = Math.max(0, p - .35);
+        ctx.save(); ctx.translate(a.from.x + dx * tail, a.from.y + dy * tail);
+        ctx.rotate(Math.atan2(dy, dx));
+        const len = Math.hypot(dx, dy) * (p - tail);
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len*.72, -3.5); ctx.lineTo(len, 0);
+        ctx.lineTo(len*.68, 2); ctx.closePath(); ctx.fillStyle = '#ffdf99'; ctx.fill(); ctx.restore();
+      } else {
+        const img = sheets.get(a.name);
+        if (!img || !img.complete || !img.naturalWidth) continue;
+        const frame = still.matches ? (phase ? 14 : frames === 24 ? 5 : 2) : Math.floor(ms * .032);
+        ctx.save();
+        if (still.matches) ctx.globalAlpha = .65 * (1-ms/(frames*1000/32));
+        ctx.drawImage(img,(frame%8)*112,Math.floor(frame/8)*112,112,112,
+          a.from.x-a.width/2,a.from.y-a.width/2,a.width,a.width);
+        ctx.restore();
+      }
+    }
+  }
+
   let running = false;
 
   function init(canvasEl) {
     canvas = canvasEl;
     ctx = canvas.getContext('2d');
+    for (const name of ['red','blue','pure','latch','impact','mirror','gravity','strike','charge','guard','fracture','nova_red','nova_blue']) {
+      const image = new Image();
+      image.src = 'assets/battle_fx/' + name + '.svg';
+      sheets.set(name, image);
+    }
     resize();
     window.addEventListener('resize', resize);
     if (!running) {
@@ -31,17 +74,17 @@
     if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  function spawnAttackBolt(fromPos, toPos, color, power) {
+  function spawnAttackBolt(fromPos, toPos, color, power, kind = 'strike', loss = 0) {
     const mid = {
       x: (fromPos.x + toPos.x) * 0.5 + (Math.random() - 0.5) * 140,
       y: (fromPos.y + toPos.y) * 0.5 + (Math.random() - 0.5) * 60
     };
     bolts.push({
       p0: fromPos, p1: mid, p2: toPos, t: 0, dur: 0.24,
-      color: color || '#FF4D4F', kind: 'bolt', trail: [],
+      color: color || '#FF4D4F', kind, loss, trail: [],
       size: Math.max(4.5, Math.min(9.5, 4.0 + (power || 8) * 0.03))
     });
-    SM.Audio.playLaser();
+    if (kind === 'strike' || kind === 'void') SM.Audio.playLaser();
   }
 
   function spawnShieldArc(fromPos, toPos) {
@@ -50,8 +93,8 @@
       y: (fromPos.y + toPos.y) * 0.5 + 35
     };
     bolts.push({
-      p0: fromPos, p1: mid, p2: toPos, t: 0, dur: 0.26,
-      color: '#00E5FF', kind: 'shield', trail: [], size: 5.5
+      p0: fromPos, p1: mid, p2: toPos, t: 0, dur: 0.16,
+      color: '#00E5FF', kind: 'charge', trail: [], size: 5.5
     });
   }
 
@@ -80,6 +123,25 @@
         color: Math.random() > 0.22 ? color : '#FFFFFF',
         size: kind === 'supernova' ? (3.5 + Math.random() * 4.5) : (2.5 + Math.random() * 3)
       });
+    }
+  }
+
+  function contact(b) {
+    const now = performance.now();
+    if ((b.kind === 'strike' || b.kind === 'charge') && now - (lastContact.get(b.kind) ?? -Infinity) < 40) return;
+    lastContact.set(b.kind, now);
+    if (b.kind === 'hurt' || b.kind === 'void') {
+      spawnBurst(b.p2, b.color, 12, 'merge');
+      SM.Audio.playHit();
+    } else {
+      const board = document.getElementById('tile-layer').getBoundingClientRect();
+      const width = (board.width - 24) / 5;
+      accent(b.kind, b.p2, width * (b.kind === 'charge' ? .85 : 1.65));
+      SM.Audio.playContact(b.kind);
+    }
+    if (b.kind === 'guard' || b.kind === 'fracture' || b.kind === 'hurt') {
+      if (!still.matches && b.kind !== 'guard') shakeScreen(b.kind === 'hurt');
+      floatText(b.kind === 'guard' ? '完美格挡!' : '受击 -' + b.loss, b.kind === 'guard' ? '#87e8d8' : '#f18770', b.p2);
     }
   }
 
@@ -136,6 +198,15 @@
         b.trail.push({ x: px, y: py });
         if (b.trail.length > 8) b.trail.shift();
 
+        if (b.trail.length > 1) {
+          const tail = b.trail[0], dx = px - tail.x, dy = py - tail.y;
+          const length = Math.hypot(dx, dy);
+          ctx.save(); ctx.translate(tail.x, tail.y); ctx.rotate(Math.atan2(dy, dx));
+          ctx.fillStyle = b.color;
+          ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(length*.77,-b.size*.68);
+          ctx.lineTo(length+3,0); ctx.lineTo(length*.65,b.size*.35); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
         for (let j = 0; j < b.trail.length; j++) {
           const frac = (j + 1) / b.trail.length;
           ctx.save();
@@ -156,12 +227,7 @@
         ctx.restore();
 
         if (t >= 1) {
-          if (b.kind === 'bolt') {
-            spawnBurst(b.p2, b.color, 12, 'merge');
-            SM.Audio.playHit();
-          } else {
-            rings.push({ pos: b.p2, r: 6, maxR: 44, t: 0, dur: 0.25, color: '#00E5FF', width: 3 });
-          }
+          contact(b);
           bolts.splice(i, 1);
         }
       }
@@ -186,8 +252,9 @@
       ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
     }
 
+    drawAccents(now);
     requestAnimationFrame(tick);
   }
 
-  root.SM.Vfx = { init, spawnAttackBolt, spawnShieldArc, spawnBurst, floatText, shakeScreen };
+  root.SM.Vfx = { init, accent, clearAccents: () => { accents.length = 0; bolts.length = 0; lastContact.clear(); }, spawnAttackBolt, spawnShieldArc, spawnBurst, floatText, shakeScreen };
 })(window);

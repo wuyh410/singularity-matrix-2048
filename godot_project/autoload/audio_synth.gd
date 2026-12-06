@@ -1,11 +1,21 @@
 extends Node
-## Pre-Baked Polyphonic Audio Engine (2 Looping Synthwave BGMs + 12-Voice SFX Pool + Toggle API)
+## Two music players crossfade the score independently of the sound effects.
 
 var bank: SoundBank = SoundBank.new()
 var bgm_enabled: bool = true
 var sfx_enabled: bool = true
 
-var _bgm_player: AudioStreamPlayer
+const MERGE_STEPS := [0, 3, 7, 12]
+const MUSIC_LEVEL := 0.44
+const TRACKS := {
+	"lobby": "res://assets/music/lobby.ogg",
+	"combat": "res://assets/music/combat.ogg",
+	"boss": "res://assets/music/boss.ogg",
+	"boss_p2": "res://assets/music/boss_p2.ogg",
+}
+var _music_players: Array[AudioStreamPlayer] = []
+var _music_index := 0
+var _fade: Tween
 var _sfx_pool: Array[AudioStreamPlayer] = []
 var _sfx_cursor: int = 0
 var _current_bgm_mode: String = ""
@@ -16,9 +26,11 @@ func _ready() -> void:
 	_headless = (DisplayServer.get_name() == "headless")
 	bank.bake_all()
 
-	_bgm_player = AudioStreamPlayer.new()
-	_bgm_player.volume_db = -11.0
-	add_child(_bgm_player)
+	for i in range(2):
+		var player := AudioStreamPlayer.new()
+		player.volume_linear = 0.0
+		add_child(player)
+		_music_players.append(player)
 
 	for _i in range(12):
 		var p: AudioStreamPlayer = AudioStreamPlayer.new()
@@ -37,12 +49,13 @@ func is_sfx_enabled() -> bool:
 
 func toggle_bgm() -> bool:
 	bgm_enabled = not bgm_enabled
-	if _bgm_player != null:
-		if bgm_enabled:
-			if _current_bgm_mode != "" and not _headless:
-				_bgm_player.play()
-		else:
-			_bgm_player.stop()
+	if _fade:
+		_fade.kill()
+	if bgm_enabled and _current_bgm_mode != "":
+		_start_music(_current_bgm_mode)
+	else:
+		for player in _music_players:
+			player.stop()
 	return bgm_enabled
 
 
@@ -55,20 +68,28 @@ func play_bgm(mode: String) -> void:
 	if mode == _current_bgm_mode:
 		return
 	_current_bgm_mode = mode
-	if _headless or _bgm_player == null:
+	if bgm_enabled:
+		_start_music(mode)
+
+
+func _start_music(mode: String) -> void:
+	if _headless:
 		return
+	if _fade:
+		_fade.kill()
+	var previous := _music_players[_music_index]
+	_music_index = 1 - _music_index
+	var next := _music_players[_music_index]
+	next.stream = load(TRACKS[mode])
+	next.volume_linear = 0.0
+	next.play()
+	_fade = create_tween().set_parallel()
+	_fade.tween_property(previous, "volume_linear", 0.0, 0.38)
+	_fade.tween_property(next, "volume_linear", MUSIC_LEVEL, 0.38)
+	_fade.chain().tween_callback(previous.stop)
 
-	var target_stream: AudioStreamWAV = bank.bgm_lobby if mode == "lobby" else bank.bgm_combat
-	var target_pitch: float = 1.07 if mode == "boss_p2" else 1.0
-	_bgm_player.pitch_scale = target_pitch
 
-	if _bgm_player.stream != target_stream:
-		_bgm_player.stream = target_stream
-	if bgm_enabled and not _bgm_player.playing:
-		_bgm_player.play()
-
-
-func _play_sfx(key: String, pitch_jitter: float = 0.0, vol_offset_db: float = 0.0) -> void:
+func _play_sfx(key: String, pitch_jitter: float = 0.0, vol_offset_db: float = 0.0, pitch: float = 1.0) -> void:
 	if _headless or not sfx_enabled or _sfx_pool.is_empty():
 		return
 	var stream: AudioStreamWAV = bank.sfx.get(key, null)
@@ -77,7 +98,7 @@ func _play_sfx(key: String, pitch_jitter: float = 0.0, vol_offset_db: float = 0.
 	var p: AudioStreamPlayer = _sfx_pool[_sfx_cursor]
 	_sfx_cursor = (_sfx_cursor + 1) % _sfx_pool.size()
 	p.stream = stream
-	p.pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter) if pitch_jitter > 0.0 else 1.0
+	p.pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter) if pitch_jitter > 0.0 else pitch
 	p.volume_db = -5.0 + vol_offset_db
 	p.play()
 
@@ -87,10 +108,20 @@ func play_slide() -> void:
 
 
 func play_merge(combo_idx: int, is_pure: bool = false) -> void:
-	var idx: int = clampi(combo_idx, 0, 7)
-	_play_sfx("merge_%d" % idx, 0.03, 0.0)
-	if is_pure:
-		_play_sfx("pure_chime", 0.02, -2.0)
+	if not sfx_enabled or _headless or combo_idx >= MERGE_STEPS.size():
+		return
+	if combo_idx > 0:
+		await get_tree().create_timer(0.045 * combo_idx).timeout
+	var pitch := pow(2.0, float(MERGE_STEPS[combo_idx]) / 12.0)
+	_play_sfx("pure" if is_pure else "merge", 0.0, linear_to_db(pow(0.85, combo_idx)), pitch)
+
+
+func play_contact(cue: String) -> void:
+	_play_sfx(cue)
+
+
+func play_defuse() -> void:
+	_play_sfx("defuse")
 
 
 func play_laser() -> void:
@@ -122,7 +153,7 @@ func play_supernova() -> void:
 
 
 func play_boss_phase() -> void:
-	_play_sfx("boss_phase", 0.0, 2.0)
+	_play_sfx("boss_phase")
 
 
 func play_rotate_90() -> void:

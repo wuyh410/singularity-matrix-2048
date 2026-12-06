@@ -48,7 +48,10 @@ func _run_all() -> void:
 		var shader: Shader = load("res://shaders/" + sh)
 		_assert(shader != null, "Shader compiles: " + sh)
 
-	_assert(AudioSynth.bank.baked and AudioSynth.bank.bgm_lobby != null and AudioSynth.bank.bgm_combat != null, "AudioSynth SoundBank baked BGM & SFX")
+	_assert(AudioSynth.bank.baked and not AudioSynth.bank.sfx.is_empty(), "Sound effects baked")
+	for track_path in AudioSynth.TRACKS.values():
+		var track: AudioStreamOggVorbis = load(track_path)
+		_assert(track.loop and track.get_length() > 24.0, "Music stream loops: %s" % track.resource_path)
 	_assert(main._vfx_manager != null, "VfxManager mounted on MainRouter")
 	main._vfx_manager.spawn_attack_bolt(Vector2(100, 500), Vector2(200, 180), Color.RED, 16)
 	main._vfx_manager.spawn_shield_arc(Vector2(100, 500), Vector2(250, 780), 16)
@@ -69,7 +72,12 @@ func _run_all() -> void:
 
 	# 1. Test all 3 characters entering battle & running preview + turns
 	for cid in ["barton", "vera", "solen"]:
-		main._on_character_chosen(cid)
+		var tab := main._char_select._tabs.get_node(str(cid)) as Button
+		tab.button_pressed = true
+		tab.pressed.emit()
+		_assert(main._char_select._selected_id == cid, "Roster selects %s" % cid)
+		var embark := main._char_select.find_child("EnterBattle", true, false) as Button
+		embark.pressed.emit()
 		await get_tree().process_frame
 		_assert(main._combat_screen.visible, "Character '%s' enters CombatScreen" % cid)
 		var sm: CombatStateMachine = main._combat_screen.combat_sm
@@ -90,6 +98,49 @@ func _run_all() -> void:
 			sm.request_slide(str(dirs[step_i % 4]))
 			await get_tree().process_frame
 		_assert(sm.turn_count >= 1, "Turns executed cleanly for %s (turns=%d)" % [cid, sm.turn_count])
+
+	# Play the opening encounters using legal slides selected from their previews.
+	seed(291)
+	main._on_character_chosen("barton")
+	var opening_sm: CombatStateMachine = main._combat_screen.combat_sm
+	_assert(opening_sm.preview_slide("left").shield > 0 and opening_sm.preview_slide("right").damage > 0, "Opening pair demonstrates opposite outputs")
+	for encounter in range(2):
+		var defused := 0
+		for step in range(100):
+			if opening_sm.current_state == CombatStateMachine.State.BATTLE_END:
+				break
+			var best_score := -1.0
+			var chosen := ""
+			var chosen_defuses := 0
+			for d in ["right", "down", "left", "up"]:
+				var forecast := opening_sm.preview_slide(d)
+				if not forecast.valid:
+					continue
+				var bombs := 0
+				for merge in forecast.merges:
+					if merge.bomb_defused:
+						bombs += 1
+				var need := maxi(0, opening_sm.enemy.get_projected_attack() - opening_sm.player_shield)
+				var score := float(forecast.damage) + 1.45 * mini(need, forecast.shield) + 42 * bombs - float(forecast.blast_damage)
+				if score > best_score:
+					best_score = score
+					chosen = d
+					chosen_defuses = bombs
+			if chosen.is_empty():
+				break
+			if chosen_defuses > 0:
+				main._combat_screen._on_preview_updated(opening_sm.preview_slide(chosen))
+				_assert("拆弹" in main._combat_screen._preview_lbl.text, "Defuse visible before committing slide")
+			defused += chosen_defuses
+			opening_sm.request_slide(chosen)
+		_assert(opening_sm.enemy.current_hp == 0 and RunManager.current_hp > 0, "Legal slide victory: %s turns=%d defused=%d" % [opening_sm.enemy.enemy_id, opening_sm.turn_count, defused])
+		if encounter == 1:
+			_assert(defused > 0, "Bomber route triggers the defuse counter")
+		if encounter == 0:
+			# Keep this opening independent of cosmetic RNG consumed in the first fight.
+			seed(1)
+			main._advance_to_next_node()
+	randomize()
 
 	# 2. Full Relic Stress Test + Scrolls + Targeting + Active Abilities
 	main._on_character_chosen("solen")
@@ -162,16 +213,29 @@ func _run_all() -> void:
 	main._advance_to_next_node() # Node 2: Event
 	await get_tree().process_frame
 	_assert(main._event_screen.visible, "Node 2 loads EventScreen")
-	RunManager.apply_singularity_clock_choice("compress_128")
+	main._event_screen._clock_choices.find_children("*", "Button", true, false)[0].pressed.emit()
+	_assert(main._event_screen._matrix_choices.visible, "Clock reward opens matrix selection")
 	_assert(RunManager.supernova_threshold == 128, "Event compresses Supernova threshold to 128")
 	RunManager.supernova_event_override = false
 	RunManager.supernova_threshold = 256
 
-	main._advance_to_next_node() # Node 3: Twin Mirror Boss
+	var before_expansion := RunManager.gold
+	main._event_screen._matrix_choices.find_children("*", "Button", true, false)[0].pressed.emit()
+	_assert(RunManager.active_rows == 4 and RunManager.active_cols == 5 and RunManager.gold == before_expansion, "Free column expansion before Twin Mirror")
 	await get_tree().process_frame
 	var tm_sm: CombatStateMachine = main._combat_screen.combat_sm
 	_assert(tm_sm.enemy.enemy_id == "twin_mirror", "Node 3 loads Twin Mirror Boss")
+	var stage := main._combat_screen._enemy_stage
+	for sheet in ["red", "blue", "pure", "latch", "impact", "mirror", "gravity"]:
+		var atlas := main._vfx_manager._sheets[sheet] as Texture2D
+		_assert(atlas != null and atlas.get_width() == 896, "Battle animation sheet loads: " + sheet)
+	_assert(tm_sm.enemy.filter_hit(48) == 36, "High-frequency shield caps a normal hit")
+	tm_sm._apply_enemy_disruption("TOGGLE_FILTER")
+	_assert(tm_sm.enemy.filter_hit(15) == 0 and tm_sm.enemy.filter_hit(16) == 16, "Low-frequency shield has an inclusive 16 damage threshold")
 	tm_sm.deal_true_damage_to_enemy(9999, "Nuke P1")
+	_assert(main._combat_screen._impact.visible and main._combat_screen._impact_label.text == "裂镜觉醒", "Mirror phase transition displays its cut-in")
+	stage.refresh()
+	_assert(stage._portrait_tex.texture.resource_path.ends_with("boss_twin_mirror_p2.jpg") and stage._crest_id == "mirror_split", "Mirror portrait and crest change at half health")
 	_assert(tm_sm.enemy.phase == 2 and tm_sm.enemy.current_hp == 310, "Twin Mirror 50% lock transitions to P2 at 310 HP")
 
 	main._advance_to_next_node() # Node 4: Black Market Shop
@@ -179,8 +243,7 @@ func _run_all() -> void:
 	_assert(main._shop_screen.visible, "Node 4 loads ShopScreen")
 	RunManager.add_gold(500)
 	main._shop_screen.refresh()
-	main._shop_screen._on_buy_expand_col()
-	_assert(RunManager.active_rows == 4 and RunManager.active_cols == 5, "Shop expands matrix to 4x5")
+	_assert(main._shop_screen._expand_col_btn.disabled, "Black market recognizes the free column")
 	main._shop_screen._on_buy_expand_row()
 	_assert(RunManager.active_rows == 5 and RunManager.active_cols == 5, "Shop expands matrix to 5x5")
 	_assert(RunManager.supernova_threshold == 512, "5x5 auto-scales Supernova threshold to 512")
@@ -195,6 +258,8 @@ func _run_all() -> void:
 	_assert(go_sm.enemy.enemy_id == "gravity_overlord", "Node 5 loads Gravity Overlord Final Boss")
 	go_sm.deal_true_damage_to_enemy(9999, "Trigger P2")
 	_assert(go_sm.enemy.phase == 2 and go_sm.enemy.gravity_well_active, "Gravity Overlord P2 activates Gravity Well")
+	stage.refresh()
+	_assert(stage._portrait_tex.texture.resource_path.ends_with("boss_gravity_overlord_p2.jpg") and stage._crest_id == "orbit_open", "Gravity portrait and crest change at half health")
 	# Force a 90 deg rotation action
 	go_sm._apply_enemy_disruption("ROTATE_90")
 	await get_tree().process_frame

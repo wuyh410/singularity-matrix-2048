@@ -3,12 +3,13 @@ extends Node
 ## 7-Stage Turn State Machine with 80ms Input Buffering, 80ms Hitstop, Scroll Targeting, & Space Overload Guard.
 
 signal state_updated()
+signal impact_cue(label: String, boss_portrait: bool)
 signal battle_won(reward_gold: int)
 signal battle_lost()
 signal targeting_changed(active_mode: String, prompt_text: String)
 signal board_rotated_90()
 signal supernova_triggered(color_type: String, cell: Vector2i, power: int)
-signal enemy_attack_executed(damage: int, blocked: bool)
+signal enemy_attack_executed(damage: int, absorbed: int)
 
 enum State {
 	IDLE_INPUT,
@@ -69,6 +70,8 @@ func start_battle(enemy_data: Dictionary) -> void:
 	var placed: int = 0
 	var empties: Array = simulator.get_empty_cells(grid, RunManager.active_rows, RunManager.active_cols)
 	empties.shuffle()
+	if enemy.enemy_id == "frost_sentry" and RunManager.carry_tiles.is_empty():
+		empties = [Vector2i(0, 3), Vector2i(3, 0), Vector2i(2, 1), Vector2i(1, 1)]
 	for ct in RunManager.carry_tiles:
 		if empties.is_empty():
 			break
@@ -114,13 +117,13 @@ func preview_slide(dir: String) -> Dictionary:
 	if not bool(sim["moved"]):
 		return {"valid": false, "blocked": false, "dir": dir}
 
-	var ratios: Dictionary = simulator.get_color_ratios(grid, RunManager.active_rows, RunManager.active_cols)
+	var ratios: Dictionary = simulator.get_color_ratios(sim["grid"], RunManager.active_rows, RunManager.active_cols)
 	var out: Dictionary = DamagePipeline.compute_step_output(sim["merges"], {
 		"supernova_stacks": supernova_stacks,
 		"detachment_bonus": relics.detachment_stacks * 4,
 		"phase_unity": phase_unity_active,
 		"last_step_affinity": last_step_affinity,
-		"obstacle_count": simulator.count_obstacles(grid, RunManager.active_rows, RunManager.active_cols),
+		"obstacle_count": simulator.count_obstacles(sim["grid"], RunManager.active_rows, RunManager.active_cols),
 		"red_ratio": float(ratios["red_ratio"]),
 		"blue_ratio": float(ratios["blue_ratio"]),
 		"long_axis": RunManager.get_long_axis(),
@@ -128,7 +131,14 @@ func preview_slide(dir: String) -> Dictionary:
 		"gravity_cells": enemy.get_gravity_well_cells(RunManager.active_rows, RunManager.active_cols),
 		"dry_run": true,
 	})
+	var blast_damage := 0
+	if enemy.enemy_id == "void_bomber" and sim["supernovas"].is_empty():
+		for row in sim["grid"]:
+			for tile in row:
+				if tile != null and tile.is_bomb and tile.bomb_turns <= 1:
+					blast_damage += 26
 	return {
+		"blast_damage": blast_damage,
 		"valid": true,
 		"blocked": false,
 		"dir": dir,
@@ -211,12 +221,16 @@ func _execute_turn(dir: String) -> void:
 	})
 	phase_unity_active = false
 
-	# Audio feedback for merges (pentatonic climbing)
+	var played_defuse := false
 	for m_i in range(merges.size()):
-		AudioSynth.play_merge(m_i, bool(merges[m_i].get("is_pure_color", false)))
 		if bool(merges[m_i].get("bomb_defused", false)):
+			impact_cue.emit("拆弹反击", false)
 			deal_true_damage_to_enemy(32, "拆弹反伤")
-			AudioSynth.play_annihilate()
+			if not played_defuse:
+				AudioSynth.play_defuse()
+				played_defuse = true
+		else:
+			AudioSynth.play_merge(m_i, bool(merges[m_i].get("is_pure_color", false)))
 		if bool(merges[m_i].get("has_flask", false)):
 			var poison_add: int = maxi(4, int(floor(float(int(merges[m_i]["val"])) * 0.5)))
 			enemy.poison += poison_add
@@ -234,7 +248,6 @@ func _execute_turn(dir: String) -> void:
 	var shd_gain: int = int(out["shield"])
 	if shd_gain > 0:
 		gain_player_shield(shd_gain)
-		AudioSynth.play_shield()
 
 	var dmg_gain: int = int(out["damage"])
 	if dmg_gain > 0:
@@ -269,10 +282,9 @@ func _execute_turn(dir: String) -> void:
 		var nv_val: int = int(nv["val"])
 		var power: int = roundi(float(nv_val) * RunManager.supernova_mult)
 		supernova_stacks += 1
-		AudioSynth.play_supernova()
-		EventBus.screen_shake_requested.emit(9.0, 0.25)
 		trigger_hitstop(0.08)
 		supernova_triggered.emit(nv_color, nv_cell, power)
+		impact_cue.emit("壁垒超新星" if nv_color == "blue" else "红莲超新星", false)
 
 		# Clear all ice / stones / bombs on board
 		_clear_all_obstacles()
@@ -356,9 +368,9 @@ func _deal_standard_damage_to_enemy(amount: int) -> void:
 	elif actual > 0:
 		EventBus.floating_text_requested.emit("-%d" % actual, Color("#FF4D4F"), "enemy")
 	if bool(res["phase_triggered"]):
-		EventBus.floating_text_requested.emit("50% 锁血转阶段 P2!", Color("#FACC15"), "enemy")
-		EventBus.screen_shake_requested.emit(8.0, 0.22)
-		AudioSynth.play_supernova()
+		impact_cue.emit("裂镜觉醒" if enemy.enemy_id == "twin_mirror" else "引力觉醒", true)
+		EventBus.floating_text_requested.emit("裂镜 · 滤波解除，复制反击蓄力" if enemy.enemy_id == "twin_mirror" else "重力核心开启 · 留意矩阵旋转", Color("#FACC15"), "enemy")
+		EventBus.screen_shake_requested.emit(4.0, 0.12)
 
 
 func deal_true_damage_to_enemy(amount: int, reason: String = "") -> void:
@@ -369,7 +381,8 @@ func deal_true_damage_to_enemy(amount: int, reason: String = "") -> void:
 	var tag: String = "%s -%d" % [reason, actual] if reason != "" else "-%d 真伤" % actual
 	EventBus.floating_text_requested.emit(tag, Color("#A855F7"), "enemy")
 	if bool(res["phase_triggered"]):
-		EventBus.floating_text_requested.emit("50% 锁血转阶段 P2!", Color("#FACC15"), "enemy")
+		impact_cue.emit("裂镜觉醒" if enemy.enemy_id == "twin_mirror" else "引力觉醒", true)
+		EventBus.floating_text_requested.emit("裂镜 · 滤波解除，复制反击蓄力" if enemy.enemy_id == "twin_mirror" else "重力核心开启 · 留意矩阵旋转", Color("#FACC15"), "enemy")
 
 
 func gain_player_shield(amount: int) -> void:
@@ -401,15 +414,9 @@ func _resolve_enemy_turn() -> void:
 		var blocked: int = mini(player_shield, atk)
 		player_shield -= blocked
 		var hp_loss: int = atk - blocked
-		enemy_attack_executed.emit(atk, hp_loss <= 0)
+		enemy_attack_executed.emit(atk, blocked)
 		if hp_loss > 0:
 			RunManager.take_direct_damage(hp_loss)
-			EventBus.floating_text_requested.emit("受击 -%d" % hp_loss, Color("#FF4D4F"), "player")
-			EventBus.screen_shake_requested.emit(7.0, 0.18)
-			AudioSynth.play_hit()
-		else:
-			EventBus.floating_text_requested.emit("完美格挡!", Color("#00E5FF"), "player")
-			AudioSynth.play_shield()
 
 	# 3. Post-attack leftover shield hooks (Barton carry shield / Equivalent Scale reflect)
 	var after_ctx: Dictionary = {

@@ -3,6 +3,10 @@ extends Control
 ## Full-screen 60fps VFX Canvas: Homing Bézier Attack Bolts, Cyan Shield Arcs,
 ## Pooled Particle Bursts (Merge/Pure/Ice/Antimatter/Supernova), & Post-FX Shader Driver.
 
+const FRAME_SIZE := 112
+var _last_contact := {}
+var _sheets: Dictionary = {}
+var _accents: Array[Dictionary] = []
 var _bolts: Array = []
 var _particles: Array = []
 var _rings: Array = []
@@ -15,11 +19,22 @@ var _danger_level: float = 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for kind in ["red", "blue", "pure", "latch", "impact", "mirror", "gravity", "strike", "charge", "guard", "fracture", "nova_red", "nova_blue"]:
+		_sheets[kind] = load("res://assets/battle_fx/%s.svg" % kind)
+	EventBus.battle_accent_requested.connect(_add_accent)
+	EventBus.battle_accents_cleared.connect(_clear_combat_effects)
 	EventBus.vfx_bolt_requested.connect(spawn_attack_bolt)
 	EventBus.vfx_shield_requested.connect(spawn_shield_arc)
 	EventBus.vfx_burst_requested.connect(spawn_burst)
 	EventBus.vfx_shockwave_requested.connect(trigger_shockwave)
 	EventBus.danger_vignette_changed.connect(set_danger_vignette)
+
+
+func _clear_combat_effects() -> void:
+	_accents.clear()
+	_bolts.clear()
+	_last_contact.clear()
+	queue_redraw()
 
 
 func bind_screen_fx(mat: ShaderMaterial, rect: ColorRect = null) -> void:
@@ -55,7 +70,7 @@ func trigger_shockwave(screen_pos: Vector2, strength: float = 0.045) -> void:
 	_sync_screen_fx_visibility()
 
 
-func spawn_attack_bolt(from_pos: Vector2, to_pos: Vector2, color: Color, power: int = 8) -> void:
+func spawn_attack_bolt(from_pos: Vector2, to_pos: Vector2, color: Color, power: int = 8, kind: String = "strike", hp_loss: int = 0) -> void:
 	var mid: Vector2 = (from_pos + to_pos) * 0.5 + Vector2(randf_range(-90.0, 90.0), randf_range(-40.0, 40.0))
 	_bolts.append({
 		"p0": from_pos,
@@ -64,11 +79,13 @@ func spawn_attack_bolt(from_pos: Vector2, to_pos: Vector2, color: Color, power: 
 		"t": 0.0,
 		"dur": 0.24,
 		"color": color,
-		"kind": "bolt",
+		"kind": kind,
+		"hp_loss": hp_loss,
 		"trail": [],
 		"size": clampf(4.0 + float(power) * 0.03, 4.5, 9.5),
 	})
-	AudioSynth.play_laser()
+	if kind in ["strike", "void"]:
+		AudioSynth.play_laser()
 	queue_redraw()
 
 
@@ -79,9 +96,9 @@ func spawn_shield_arc(from_pos: Vector2, to_pos: Vector2, _amount: int = 8) -> v
 		"p1": mid,
 		"p2": to_pos,
 		"t": 0.0,
-		"dur": 0.26,
+		"dur": 0.16,
 		"color": UiTheme.SHD_CYAN,
-		"kind": "shield",
+		"kind": "charge",
 		"trail": [],
 		"size": 5.5,
 	})
@@ -114,8 +131,62 @@ func spawn_burst(pos: Vector2, color: Color, count: int = 16, kind: String = "me
 	queue_redraw()
 
 
+func _add_accent(kind: String, origin: Vector2, width: float, delay_ms: int, target: Vector2) -> void:
+	var duration := 86 if kind == "counter" else roundi(_sheets[kind].get_height() / float(FRAME_SIZE) * 250.0)
+	_accents.append({"kind": kind, "origin": origin, "width": width, "target": target,
+		"start": Time.get_ticks_msec() + delay_ms, "duration": duration})
+	queue_redraw()
+
+
+func _contact(b: Dictionary) -> void:
+	var kind: String = b.kind
+	var now := Time.get_ticks_msec()
+	if kind in ["strike", "charge"] and now - int(_last_contact.get(kind, -100)) < 40:
+		return
+	_last_contact[kind] = now
+	var target: Vector2 = b.p2
+	if kind in ["hurt", "void"]:
+		spawn_burst(target, b.color, 12, "merge")
+		AudioSynth.play_hit()
+	else:
+		_add_accent(kind, target, 62.0 if kind == "charge" else 124.0, 0, target)
+		AudioSynth.play_contact(kind)
+	if kind == "guard":
+		EventBus.floating_text_requested.emit("完美格挡!", UiTheme.SHD_CYAN, "player")
+	elif kind in ["fracture", "hurt"]:
+		EventBus.screen_shake_requested.emit(4.0 if kind == "fracture" else 7.0, 0.14)
+		EventBus.floating_text_requested.emit("受击 -%d" % b.hp_loss, UiTheme.ATK_RED, "player")
+
+
+func _draw_accents() -> void:
+	var now := Time.get_ticks_msec()
+	for a in _accents:
+		var ms := now - int(a.start)
+		if ms < 0 or ms >= int(a.duration):
+			continue
+		var origin: Vector2 = a.origin
+		if a.kind == "counter":
+			var target: Vector2 = a.target
+			var progress := ms / 86.0
+			var tail := origin.lerp(target, maxf(0.0, progress - 0.35))
+			var head := origin.lerp(target, progress)
+			if head.distance_squared_to(tail) < 0.01:
+				continue
+			var normal := origin.direction_to(target).orthogonal()
+			draw_colored_polygon(PackedVector2Array([tail, tail.lerp(head, 0.72) + normal * 3.5, head, tail.lerp(head, 0.68) - normal * 2.0]), Color("#ffdf99"))
+		else:
+			var frame := floori(ms * 0.032)
+			var region := Rect2(Vector2(frame % 8, floori(frame / 8.0)) * FRAME_SIZE, Vector2.ONE * FRAME_SIZE)
+			var extent := Vector2.ONE * float(a.width)
+			draw_texture_rect_region(_sheets[a.kind], Rect2(origin - extent / 2, extent), region)
+
+
 func _process(delta: float) -> void:
-	var dirty: bool = false
+	var dirty: bool = not _accents.is_empty()
+	var now := Time.get_ticks_msec()
+	for i in range(_accents.size() - 1, -1, -1):
+		if now >= int(_accents[i].start) + int(_accents[i].duration):
+			_accents.remove_at(i)
 
 	if _shock_active and _screen_fx_mat != null:
 		_shock_t += delta / 0.52
@@ -142,12 +213,7 @@ func _process(delta: float) -> void:
 		if trail.size() > 8:
 			trail.pop_front()
 		if t >= 1.0:
-			var col: Color = b["color"]
-			if str(b["kind"]) == "bolt":
-				spawn_burst(p2, col, 12, "merge")
-				AudioSynth.play_hit()
-			else:
-				_rings.append({"pos": p2, "r": 6.0, "max_r": 46.0, "t": 0.0, "dur": 0.25, "color": UiTheme.SHD_CYAN, "width": 3.0})
+			_contact(b)
 			_bolts.remove_at(i)
 
 	for i in range(_particles.size() - 1, -1, -1):
@@ -186,6 +252,12 @@ func _draw() -> void:
 		var trail: Array = b["trail"]
 		var col: Color = b["color"]
 		var sz: float = float(b["size"])
+		if trail.size() > 1:
+			var tail: Vector2 = trail.front()
+			var tip: Vector2 = trail.back()
+			if tail.distance_squared_to(tip) > 1.0:
+				var normal := tail.direction_to(tip).orthogonal() * sz
+				draw_colored_polygon(PackedVector2Array([tail, tail.lerp(tip, 0.77) + normal * 0.68, tip, tail.lerp(tip, 0.65) - normal * 0.35]), col)
 		for j in range(trail.size()):
 			var frac: float = float(j + 1) / float(trail.size())
 			draw_circle(trail[j], sz * frac * 0.75, Color(col.r, col.g, col.b, frac * 0.65))
@@ -201,3 +273,5 @@ func _draw() -> void:
 		var col: Color = pt["color"]
 		var sz: float = float(pt["size"]) * (1.0 - t * 0.5)
 		draw_circle(pt["pos"], sz, Color(col.r, col.g, col.b, alpha))
+
+	_draw_accents()

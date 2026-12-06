@@ -1,24 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0F172A"/>
-      <stop offset="100%" stop-color="#090D16"/>
+      <stop offset="0%" stop-color="#473932"/>
+      <stop offset="100%" stop-color="#242125"/>
     </linearGradient>
     <linearGradient id="rc" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FF4D4F"/>
-      <stop offset="100%" stop-color="#00E5FF"/>
+      <stop offset="0%" stop-color="#e78770"/>
+      <stop offset="100%" stop-color="#8ad0c0"/>
     </linearGradient>
     <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FEF08A"/>
-      <stop offset="100%" stop-color="#F59E0B"/>
+      <stop offset="0%" stop-color="#f8e1ad"/>
+      <stop offset="100%" stop-color="#bc8751"/>
     </linearGradient>
   </defs>
-  <rect x="2" y="2" width="60" height="60" rx="12" fill="url(#bg)" stroke="#A855F7" stroke-width="2.5"/>
-  <path d="M10 6 H54 M10 58 H54" stroke="#A855F7" stroke-opacity="0.35" stroke-width="1"/>
+  <rect x="2" y="2" width="60" height="60" rx="5" fill="url(#bg)" stroke="#c99bbd" stroke-width="2.5"/>
+  <path d="M8 14V8H20 M44 8H56V14 M8 50V56H20 M44 56H56V50" stroke="#c99bbd" stroke-opacity="0.35" stroke-width="1"/>
   
-      <ellipse cx="22" cy="32" rx="9" ry="17" fill="#3B0764" stroke="#A855F7" stroke-width="2.5"/>
-      <ellipse cx="42" cy="32" rx="9" ry="17" fill="#083344" stroke="#00E5FF" stroke-width="2.5"/>
-      <path d="M22 32 H42" stroke="#FACC15" stroke-width="2.5" stroke-dasharray="3 2"/>
-      <polygon points="44,32 37,27 37,37" fill="#FACC15"/>
+      <ellipse cx="22" cy="32" rx="9" ry="17" fill="#3B0764" stroke="#c99bbd" stroke-width="2.5"/>
+      <ellipse cx="42" cy="32" rx="9" ry="17" fill="#083344" stroke="#8ad0c0" stroke-width="2.5"/>
+      <path d="M22 32 H42" stroke="#e9c786" stroke-width="2.5" stroke-dasharray="3 2"/>
+      <polygon points="44,32 37,27 37,37" fill="#e9c786"/>
     
 </svg>

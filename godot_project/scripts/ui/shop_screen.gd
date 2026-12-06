@@ -162,7 +162,7 @@ func _build_ui() -> void:
 
 func _make_section(parent: VBoxContainer, heading: String, accent: Color) -> PanelContainer:
 	var p: PanelContainer = PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UiTheme.make_panel(UiTheme.BG_PANEL, accent, 12, 1))
+	p.add_theme_stylebox_override("panel", UiTheme.painted_style(preload("res://assets/interface/ink.svg")))
 	parent.add_child(p)
 
 	var m: MarginContainer = MarginContainer.new()
@@ -271,7 +271,7 @@ func refresh() -> void:
 
 		var r_icon_frame: PanelContainer = PanelContainer.new()
 		r_icon_frame.custom_minimum_size = Vector2(40, 40)
-		r_icon_frame.add_theme_stylebox_override("panel", UiTheme.make_panel(Color("#090D16"), UiTheme.VOID_PURPLE, 8, 1))
+		r_icon_frame.add_theme_stylebox_override("panel", UiTheme.make_panel(Color("#19191e"), UiTheme.VOID_PURPLE, 8, 1))
 		row.add_child(r_icon_frame)
 
 		var r_icon: TextureRect = TextureRect.new()

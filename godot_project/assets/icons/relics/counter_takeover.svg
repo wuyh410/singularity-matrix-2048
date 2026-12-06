@@ -1,24 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0F172A"/>
-      <stop offset="100%" stop-color="#090D16"/>
+      <stop offset="0%" stop-color="#473932"/>
+      <stop offset="100%" stop-color="#242125"/>
     </linearGradient>
     <linearGradient id="rc" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FF4D4F"/>
-      <stop offset="100%" stop-color="#00E5FF"/>
+      <stop offset="0%" stop-color="#e78770"/>
+      <stop offset="100%" stop-color="#8ad0c0"/>
     </linearGradient>
     <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FEF08A"/>
-      <stop offset="100%" stop-color="#F59E0B"/>
+      <stop offset="0%" stop-color="#f8e1ad"/>
+      <stop offset="100%" stop-color="#bc8751"/>
     </linearGradient>
   </defs>
-  <rect x="2" y="2" width="60" height="60" rx="12" fill="url(#bg)" stroke="#FF4D4F" stroke-width="2.5"/>
-  <path d="M10 6 H54 M10 58 H54" stroke="#FF4D4F" stroke-opacity="0.35" stroke-width="1"/>
+  <rect x="2" y="2" width="60" height="60" rx="5" fill="url(#bg)" stroke="#e78770" stroke-width="2.5"/>
+  <path d="M8 14V8H20 M44 8H56V14 M8 50V56H20 M44 56H56V50" stroke="#e78770" stroke-opacity="0.35" stroke-width="1"/>
   
-      <path d="M14 44 L44 18" stroke="#00E5FF" stroke-width="3.5" stroke-linecap="round"/>
-      <path d="M50 44 L20 18" stroke="#FF4D4F" stroke-width="4" stroke-linecap="round"/>
-      <polygon points="16,14 27,16 20,25" fill="#FF4D4F"/>
-      <circle cx="32" cy="31" r="6" fill="#FACC15"/>
+      <path d="M14 44 L44 18" stroke="#8ad0c0" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M50 44 L20 18" stroke="#e78770" stroke-width="4" stroke-linecap="round"/>
+      <polygon points="16,14 27,16 20,25" fill="#e78770"/>
+      <circle cx="32" cy="31" r="6" fill="#e9c786"/>
     
 </svg>

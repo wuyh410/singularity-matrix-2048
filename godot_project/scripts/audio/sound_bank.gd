@@ -1,14 +1,9 @@
 class_name SoundBank
 extends RefCounted
-## Pre-bakes 16-bit Stereo AudioStreamWAV assets in memory:
-## - 2 seamless looping Synthwave BGM tracks (Lobby & Combat)
-## - 15+ layered SFX (FM bells, sub thumps, filtered noise bursts, stereo reverb tails)
+## Pre-bakes the layered sound effects; music is streamed from the soundtracks.
 
 const MIX_RATE: int = 22050
-const PENTATONIC: Array[float] = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25]
 
-var bgm_lobby: AudioStreamWAV
-var bgm_combat: AudioStreamWAV
 var sfx: Dictionary = {}
 var baked: bool = false
 
@@ -17,12 +12,9 @@ func bake_all() -> void:
 	if baked:
 		return
 	baked = true
-	bgm_lobby = _bake_bgm_lobby()
-	bgm_combat = _bake_bgm_combat()
 
-	for i in range(8):
-		sfx["merge_%d" % i] = _bake_merge_bell(PENTATONIC[i], false)
-	sfx["pure_chime"] = _bake_merge_bell(659.25, true)
+	for cue in ["merge", "pure", "defuse", "boss_phase", "strike", "charge", "guard", "fracture", "nova_red", "nova_blue"]:
+		sfx[cue] = load("res://assets/sfx/%s.wav" % cue)
 	sfx["slide"] = _bake_slide_whoosh()
 	sfx["laser"] = _bake_laser()
 	sfx["hit"] = _bake_impact_hit()
@@ -31,7 +23,6 @@ func bake_all() -> void:
 	sfx["ice_shatter"] = _bake_ice_shatter()
 	sfx["annihilate"] = _bake_annihilate()
 	sfx["supernova"] = _bake_supernova()
-	sfx["boss_phase"] = _bake_boss_phase()
 	sfx["rotate_90"] = _bake_rotate_90()
 	sfx["ui_click"] = _bake_ui_click()
 	sfx["shop_buy"] = _bake_shop_buy()
@@ -39,7 +30,7 @@ func bake_all() -> void:
 	sfx["defeat"] = _bake_defeat()
 
 
-func _make_wav(left: PackedFloat32Array, right: PackedFloat32Array, loop: bool = false) -> AudioStreamWAV:
+func _make_wav(left: PackedFloat32Array, right: PackedFloat32Array) -> AudioStreamWAV:
 	var n: int = left.size()
 	var data: PackedByteArray = PackedByteArray()
 	data.resize(n * 4)
@@ -57,132 +48,7 @@ func _make_wav(left: PackedFloat32Array, right: PackedFloat32Array, loop: bool =
 	wav.mix_rate = MIX_RATE
 	wav.stereo = true
 	wav.data = data
-	if loop:
-		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		wav.loop_begin = 0
-		wav.loop_end = n
 	return wav
-
-
-func _bake_bgm_lobby() -> AudioStreamWAV:
-	# 8.0s seamless loop: warm D-minor dark synth pad + gentle cyber pluck arp
-	var dur: float = 8.0
-	var n: int = int(dur * float(MIX_RATE))
-	var l: PackedFloat32Array = PackedFloat32Array()
-	var r: PackedFloat32Array = PackedFloat32Array()
-	l.resize(n)
-	r.resize(n)
-
-	var chords: Array = [
-		[146.83, 220.00, 261.63, 329.63], # Dm9
-		[116.54, 174.61, 220.00, 293.66], # Bbmaj7
-		[130.81, 196.00, 246.94, 293.66], # C6/9
-		[110.00, 164.81, 196.00, 261.63], # Am7
-	]
-	var arp_freqs: Array[float] = [293.66, 349.23, 440.00, 523.25, 440.00, 349.23, 329.63, 261.63]
-	var dt: float = 1.0 / float(MIX_RATE)
-
-	for i in range(n):
-		var t: float = float(i) * dt
-		var chord_idx: int = int(floor(t / 2.0)) % 4
-		var c: Array = chords[chord_idx]
-		var chord_t: float = fmod(t, 2.0)
-		var pad_env: float = sin(PI * clampf(chord_t / 2.0, 0.0, 1.0)) * 0.55 + 0.45
-
-		var pad_l: float = 0.0
-		var pad_r: float = 0.0
-		for f_idx in range(c.size()):
-			var f: float = float(c[f_idx])
-			# Slight stereo detune for lush cyber pad
-			pad_l += sin(TAU * f * t) * 0.075
-			pad_r += sin(TAU * (f * 1.003) * t) * 0.075
-		pad_l *= pad_env
-		pad_r *= pad_env
-
-		# Pluck arpeggio every 0.25s
-		var step_t: float = fmod(t, 0.25)
-		var step_idx: int = int(floor(t / 0.25)) % arp_freqs.size()
-		var af: float = arp_freqs[step_idx]
-		var pluck_env: float = exp(-step_t * 9.5) * 0.11
-		var pluck: float = (sin(TAU * af * t + 0.6 * sin(TAU * af * 2.0 * t))) * pluck_env
-		var pan: float = 0.5 + 0.35 * sin(float(step_idx) * 1.1)
-
-		l[i] = pad_l + pluck * (1.0 - pan * 0.5)
-		r[i] = pad_r + pluck * (0.5 + pan * 0.5)
-
-	return _make_wav(l, r, true)
-
-
-func _bake_bgm_combat() -> AudioStreamWAV:
-	# 8.27586s (~116 BPM, 16 beats) driving dark synthwave combat loop
-	var beat: float = 60.0 / 116.0
-	var dur: float = beat * 16.0
-	var n: int = int(dur * float(MIX_RATE))
-	var l: PackedFloat32Array = PackedFloat32Array()
-	var r: PackedFloat32Array = PackedFloat32Array()
-	l.resize(n)
-	r.resize(n)
-
-	var bass_notes: Array[float] = [73.42, 73.42, 87.31, 65.41] # D2, D2, F2, C2 (4 beats each)
-	var lead_notes: Array[float] = [293.66, 349.23, 440.00, 392.00, 523.25, 440.00, 349.23, 329.63]
-	var dt: float = 1.0 / float(MIX_RATE)
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = 2048
-
-	for i in range(n):
-		var t: float = float(i) * dt
-		var b_pos: float = fmod(t, beat)
-		var beat_idx: int = int(floor(t / beat)) % 16
-		var eighth_t: float = fmod(t, beat * 0.5)
-		var sixteenth_idx: int = int(floor(t / (beat * 0.25))) % 8
-
-		# Kick on every beat (punchy sub drop)
-		var kick_f: float = lerpf(135.0, 44.0, clampf(b_pos / 0.14, 0.0, 1.0))
-		var kick: float = sin(TAU * kick_f * b_pos) * exp(-b_pos * 18.0) * 0.34
-
-		# Crisp snare/hat on off-beats
-		var hat: float = rng.randf_range(-1.0, 1.0) * exp(-eighth_t * 36.0) * 0.08
-		var snare: float = 0.0
-		if beat_idx % 2 == 1 and b_pos < 0.16:
-			snare = rng.randf_range(-1.0, 1.0) * exp(-b_pos * 22.0) * 0.16
-
-		# Driving 8th-note synthwave bass
-		var bf: float = bass_notes[int(floor(float(beat_idx) / 4.0)) % 4]
-		var saw_b: float = 2.0 * fmod(bf * t, 1.0) - 1.0
-		var bass: float = (sin(TAU * bf * t) * 0.65 + saw_b * 0.35) * exp(-eighth_t * 6.5) * 0.24
-
-		# Tension 16th-note cyber arp
-		var lf: float = lead_notes[sixteenth_idx]
-		var s16_t: float = fmod(t, beat * 0.25)
-		var arp: float = sin(TAU * lf * t + 0.9 * sin(TAU * lf * 2.0 * t)) * exp(-s16_t * 14.0) * 0.13
-
-		l[i] = kick + bass + hat * 0.8 + snare + arp * 0.85
-		r[i] = kick + bass + hat * 1.1 + snare + arp * 1.15
-
-	return _make_wav(l, r, true)
-
-
-func _bake_merge_bell(freq: float, is_pure: bool) -> AudioStreamWAV:
-	var dur: float = 0.28 if is_pure else 0.22
-	var n: int = int(dur * float(MIX_RATE))
-	var l: PackedFloat32Array = PackedFloat32Array()
-	var r: PackedFloat32Array = PackedFloat32Array()
-	l.resize(n)
-	r.resize(n)
-	var dt: float = 1.0 / float(MIX_RATE)
-	for i in range(n):
-		var t: float = float(i) * dt
-		var env: float = exp(-t * 13.0) * minf(1.0, t / 0.005)
-		var sub: float = sin(TAU * (freq * 0.5) * t) * exp(-t * 22.0) * 0.25
-		var bell_l: float = sin(TAU * freq * t + 0.8 * exp(-t * 18.0) * sin(TAU * freq * 2.0 * t)) * env * 0.42
-		var bell_r: float = sin(TAU * (freq * 1.004) * t + 0.8 * exp(-t * 18.0) * sin(TAU * freq * 2.0 * t)) * env * 0.42
-		if is_pure:
-			var shimmer: float = sin(TAU * freq * 2.0 * t) * exp(-t * 9.0) * 0.22
-			bell_l += shimmer
-			bell_r += shimmer * 0.9
-		l[i] = sub + bell_l
-		r[i] = sub + bell_r
-	return _make_wav(l, r)
 
 
 func _bake_slide_whoosh() -> AudioStreamWAV:
@@ -335,22 +201,6 @@ func _bake_supernova() -> AudioStreamWAV:
 		var chime: float = (sin(TAU * 523.25 * t) + sin(TAU * 1046.5 * t) * 0.7 + sin(TAU * 1567.98 * t) * 0.5) * exp(-t * 4.5) * 0.22
 		l[i] = sub + chime
 		r[i] = sub + chime * 0.94
-	return _make_wav(l, r)
-
-
-func _bake_boss_phase() -> AudioStreamWAV:
-	var dur: float = 0.55
-	var n: int = int(dur * float(MIX_RATE))
-	var l: PackedFloat32Array = PackedFloat32Array()
-	var r: PackedFloat32Array = PackedFloat32Array()
-	l.resize(n)
-	r.resize(n)
-	var dt: float = 1.0 / float(MIX_RATE)
-	for i in range(n):
-		var t: float = float(i) * dt
-		var s: float = (sin(TAU * 92.5 * t) * 0.5 + sin(TAU * 138.59 * t) * 0.35 + sin(TAU * 277.18 * t) * 0.2) * exp(-t * 4.2) * 0.45
-		l[i] = s
-		r[i] = s
 	return _make_wav(l, r)
 
 

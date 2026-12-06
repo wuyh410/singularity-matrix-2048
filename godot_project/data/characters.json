@@ -6,7 +6,7 @@
       "title": "The Forgemaster",
       "hp": 95,
       "difficulty": "上手：低（高容错）",
-      "accent": "#F59E0B",
+      "accent": "#e7ad72",
       "starter_relic": {
         "id": "hammer_inertia",
         "name": "重锤惯性",
@@ -21,7 +21,7 @@
       "title": "The Phase Weaver",
       "hp": 70,
       "difficulty": "上手：中（高频节奏）",
-      "accent": "#00E5FF",
+      "accent": "#82cfc1",
       "starter_relic": {
         "id": "phase_afterimage",
         "name": "相位残影",
@@ -36,7 +36,7 @@
       "title": "The Void Alchemist",
       "hp": 80,
       "difficulty": "上手：高（风险核爆）",
-      "accent": "#A855F7",
+      "accent": "#c39ac9",
       "starter_relic": {
         "id": "equiv_flask",
         "name": "等价烧瓶",

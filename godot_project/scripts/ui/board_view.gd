@@ -9,7 +9,7 @@ signal cell_clicked(cell: Vector2i)
 signal preview_updated(preview_data: Dictionary)
 
 const GRID_MAX: int = 5
-const PAD: float = 10.0
+const PAD: float = 23.0
 const GAP: float = 7.0
 const DRAG_TRIGGER_PX: float = 18.0
 const DRAG_CANCEL_PX: float = 12.0
@@ -45,8 +45,14 @@ func _build_layers() -> void:
 	_shell = Panel.new()
 	_shell.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_shell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_shell.add_theme_stylebox_override("panel", UiTheme.make_panel(Color(0.04, 0.06, 0.12, 0.92), Color(0.58, 0.64, 0.72, 0.34), 16, 2))
+	_shell.add_theme_stylebox_override("panel", UiTheme.make_panel(Color("#342a28f8"), Color("#af8e66ad"), 16, 2))
 	add_child(_shell)
+	var mat := TextureRect.new()
+	mat.texture = preload("res://assets/interface/battle_mat.svg")
+	mat.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mat.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mat.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shell.add_child(mat)
 
 	_cells_layer = Control.new()
 	_cells_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -102,8 +108,9 @@ func bind_combat(sm: CombatStateMachine) -> void:
 
 func _on_targeting_changed(mode: String, _prompt: String) -> void:
 	_targeting_active = (mode != "")
-	var border_col: Color = UiTheme.NOVA_GOLD if _targeting_active else Color(0.58, 0.64, 0.72, 0.34)
-	_shell.add_theme_stylebox_override("panel", UiTheme.make_panel(Color(0.04, 0.06, 0.12, 0.92), border_col, 16, 2))
+	var border_col: Color = UiTheme.NOVA_GOLD if _targeting_active else Color("#af8e66ad")
+	_shell.add_theme_stylebox_override("panel", UiTheme.make_panel(Color("#342a28f8"), border_col, 3, 2))
+	_shell.modulate = Color(1.15, 1.12, 0.88) if _targeting_active else Color.WHITE
 	_clear_preview()
 
 
@@ -115,6 +122,7 @@ func _on_action_events(events: Array) -> void:
 	var enemy_pos: Vector2 = enemy_hit_target_cb.call() if enemy_hit_target_cb.is_valid() else (global_position + Vector2(size.x * 0.5, -140.0))
 	var shield_pos: Vector2 = player_shield_target_cb.call() if player_shield_target_cb.is_valid() else (global_position + Vector2(size.x * 0.5, size.y + 45.0))
 
+	var merge_index := 0
 	var dominant_red: int = 0
 	var dominant_blue: int = 0
 
@@ -126,13 +134,20 @@ func _on_action_events(events: Array) -> void:
 			var out_c: String = str(ev.get("output_color", "red"))
 			var is_pure: bool = bool(ev.get("is_pure_color", false))
 			var val: int = int(ev.get("val", 4))
-			var col: Color = UiTheme.ATK_RED if out_c == "red" else UiTheme.SHD_CYAN
-
-			EventBus.vfx_burst_requested.emit(g_pos, UiTheme.NOVA_GOLD if is_pure else col, 18 if is_pure else 11, "pure" if is_pure else "merge")
-			if out_c == "red":
-				dominant_red += val
-				EventBus.vfx_bolt_requested.emit(g_pos, enemy_pos, UiTheme.ATK_RED, val)
+			var width := get_cell_rect(cell.y, cell.x).size.x
+			var defused := bool(ev.get("bomb_defused", false))
+			if defused:
+				EventBus.battle_accent_requested.emit("latch", g_pos, width * 1.25, 0, g_pos)
+				EventBus.battle_accent_requested.emit("counter", g_pos, width, 106, enemy_pos)
+				EventBus.battle_accent_requested.emit("impact", enemy_pos, width * 1.55, 192, enemy_pos)
 			else:
+				EventBus.battle_accent_requested.emit("pure" if is_pure else out_c, g_pos, width * 1.25, mini(3, merge_index) * 45, g_pos)
+			merge_index += 1
+			if out_c == "red" or ev.get("has_aegis", false):
+				dominant_red += val
+				if not defused:
+					EventBus.vfx_bolt_requested.emit(g_pos, enemy_pos, UiTheme.ATK_RED, val, "strike", 0)
+			if out_c == "blue" or ev.get("has_aegis", false):
 				dominant_blue += val
 				EventBus.vfx_shield_requested.emit(g_pos, shield_pos, val)
 
@@ -140,7 +155,7 @@ func _on_action_events(events: Array) -> void:
 			var acell: Vector2i = ev.get("cell", Vector2i.ZERO)
 			var ag_pos: Vector2 = global_position + get_cell_rect(acell.y, acell.x).get_center()
 			EventBus.vfx_burst_requested.emit(ag_pos, UiTheme.VOID_PURPLE, 26, "annihilate")
-			EventBus.vfx_bolt_requested.emit(ag_pos, enemy_pos, UiTheme.VOID_PURPLE, int(ev.get("abs_val", 8)) * 4)
+			EventBus.vfx_bolt_requested.emit(ag_pos, enemy_pos, UiTheme.VOID_PURPLE, int(ev.get("abs_val", 8)) * 4, "void", 0)
 
 	if dominant_red > 0 or dominant_blue > 0:
 		_wave_layer.trigger_wave(UiTheme.ATK_RED if dominant_red >= dominant_blue else UiTheme.SHD_CYAN)
@@ -156,9 +171,13 @@ func _on_board_rotated() -> void:
 
 func _on_supernova_triggered(color_type: String, cell: Vector2i, _power: int) -> void:
 	var g_pos: Vector2 = global_position + get_cell_rect(cell.y, cell.x).get_center()
-	var col: Color = UiTheme.SHD_CYAN if color_type == "blue" else UiTheme.NOVA_GOLD
-	EventBus.vfx_burst_requested.emit(g_pos, col, 72, "supernova")
-	EventBus.vfx_shockwave_requested.emit(g_pos, 0.055)
+	var blue := color_type == "blue"
+	var cue := "nova_blue" if blue else "nova_red"
+	var target_cb := player_shield_target_cb if blue else enemy_hit_target_cb
+	var target: Vector2 = target_cb.call() if target_cb.is_valid() else g_pos
+	EventBus.battle_accent_requested.emit(cue, g_pos, get_cell_size() * 3.0, 0, g_pos)
+	EventBus.battle_accent_requested.emit("guard" if blue else "strike", target, get_cell_size() * 1.85, 205, target)
+	AudioSynth.play_contact(cue)
 
 
 func get_cell_size() -> float:
@@ -202,7 +221,7 @@ func render_board() -> void:
 
 			var active: bool = RunManager.is_cell_active(r, c)
 			if not active:
-				p.add_theme_stylebox_override("panel", UiTheme.make_panel(Color(0.04, 0.05, 0.09, 0.48), Color(0.3, 0.35, 0.45, 0.14), 10, 1))
+				p.add_theme_stylebox_override("panel", UiTheme.make_panel(Color("#251c19ac"), Color("#8f704c55"), 3, 1))
 				lbl.text = "锁"
 				lbl.add_theme_color_override("font_color", Color(0.45, 0.52, 0.62, 0.35))
 			else:
@@ -225,13 +244,13 @@ func render_board() -> void:
 					lbl.text = "护盾+4"
 					lbl.add_theme_color_override("font_color", UiTheme.SHD_CYAN)
 				else:
-					p.add_theme_stylebox_override("panel", UiTheme.make_panel(Color(0.08, 0.12, 0.21, 0.90), Color(0.58, 0.64, 0.72, 0.16), 10, 1))
+					p.add_theme_stylebox_override("panel", UiTheme.make_panel(Color("#28284288"), Color("#c0a4bfaa"), 3, 1))
 					lbl.text = ""
 
 	var merged_ids: Dictionary = {}
 	for ev in _last_events:
 		if str(ev.get("type", "")) == "TILE_MERGED":
-			merged_ids[int(ev.get("tile_id", -1))] = true
+			merged_ids[int(ev.get("tile_id", -1))] = mini(3, merged_ids.size()) * 0.045
 	_last_events = []
 
 	var alive_ids: Dictionary = {}
@@ -251,7 +270,7 @@ func render_board() -> void:
 				_tile_views[t.id] = tv
 				tv.setup(t, is_compact)
 				if merged_ids.has(t.id):
-					tv.play_merge_pop()
+					tv.play_merge_pop(merged_ids[t.id])
 				else:
 					tv.play_spawn_pop()
 			else:
@@ -261,7 +280,7 @@ func render_board() -> void:
 					var tw: Tween = tv.create_tween()
 					tw.tween_property(tv, "position", rect.position, 0.085).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 				if merged_ids.has(t.id):
-					tv.play_merge_pop()
+					tv.play_merge_pop(merged_ids[t.id])
 
 	for old_id in _tile_views.keys():
 		if not alive_ids.has(old_id):
@@ -450,6 +469,8 @@ class _PreviewOverlay extends Control:
 				draw_colored_polygon(PackedVector2Array([tip, left_wing, right_wing]), col)
 
 			draw_circle(p_end, 14.0, Color(col.r, col.g, col.b, 0.30))
+			if bool(m.get("bomb_defused", false)) and font != null:
+				draw_string(font, p_end + Vector2(-20, 19), "拆弹", HORIZONTAL_ALIGNMENT_CENTER, 40, 12, Color("#FFE3A5"))
 			if bool(m.get("is_pure_color", false)) and font != null:
 				draw_string(font, p_end + Vector2(-24, -14), "★+20%", HORIZONTAL_ALIGNMENT_CENTER, 48, 11, UiTheme.NOVA_GOLD)
 
